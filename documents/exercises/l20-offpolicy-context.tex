@@ -4,6 +4,13 @@
 \exerciseprofile{2}{2}{2}{\exproof\quad\excalculation\quad\exinterpretation}{%
 Distinguish response-distribution correction from context-distribution
 correction under shared policy parameters.}
+Correcting the conditional action distribution is not enough when the target
+objective uses a different context distribution. The construction below gives
+two target context distributions that produce the same offline information but
+favor opposite changes to one shared policy parameter. Parts (a)--(b) prove
+that no update using only the shared offline information can perform well on
+both target objectives. Part (c) identifies the missing context-density ratio.
+
 Let the context set be $\{x_+,x_-\}$, the action set be $\{0,1\}$, and
 $r(x,a)=a$. Let the offline context distribution $\mu$ be uniform and consider
 the scalar policy class
