@@ -1,0 +1,20 @@
+\begin{exercisechunk}
+\item \textbf{A correct computation on the wrong input.}
+\label[exercise]{ex:l17-input-binding}
+\exerciseprofile{2}{1}{1}{\exproof\quad\exconstruction\quad\exinterpretation}{%
+Identify why local transition correctness must be bound to the actual
+instance.}
+Let $P$ be a fixed program that reads one bit and returns that same bit.
+A verifier receives an input bit $x$, a proposed output bit $y$, and a
+computation record for $P$. It checks every transition, checks that the
+last configuration is an accepting configuration with output $y$, and
+checks that the first configuration is a valid initial configuration of
+$P$ on \emph{some} one-bit input. It omits the check that this recorded
+input equals $x$.
+
+Give explicit bits $x,y$ with $y\ne P(x)$ and describe a computation record
+that passes this verifier. Explain why perfect transition checks do not
+reject the record. State the missing condition in terms of the first
+configuration and the actual input, and prove that adding that condition
+restores soundness for $P$.
+\end{exercisechunk}

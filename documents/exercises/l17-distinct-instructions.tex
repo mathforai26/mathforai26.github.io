@@ -1,0 +1,23 @@
+\begin{exercisechunk}
+\item \textbf{Certifying a condition relating different entries.}
+\label[exercise]{ex:l17-distinct-instructions}
+\exerciseprofile{2}{2}{2}{\exproof\quad\exconstruction\quad\exinterpretation}{%
+Separate per-entry checks from a global requirement and certify that
+requirement through a consistent ordering.}
+Extend the writing task in Lecture 17 by requiring that no two entries
+are identical strings. There are $m\ge2$ entries $u_1,\ldots,u_m$,
+each of which already passes every per-entry requirement. Fix a strict
+lexicographic total order $<$ on finite strings over the output alphabet.
+The runtime can compare two stored strings exactly.
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item Give a list that passes every per-entry check but violates the new
+requirement. Explain which additional relation between entries must be
+established.
+\item A proposed certificate is a permutation $\sigma$ of
+$\{1,\ldots,m\}$. The runtime checks that $\sigma$ is a permutation and
+that $u_{\sigma(j)}<u_{\sigma(j+1)}$ for each $1\le j<m$.
+Prove that an accepted certificate exists if and only if the entries are
+pairwise distinct. State the number of string comparisons required,
+excluding the mechanical work of checking the permutation.
+\end{enumerate}
+\end{exercisechunk}

@@ -1,0 +1,24 @@
+\begin{exercisechunk}
+\item \textbf{Eligibility with bounded uncertainty about deductions.}
+\label[exercise]{ex:l17-deduction-interval}
+\exerciseprofile{2}{2}{2}{\exproof\quad\exconstruction\quad\exinterpretation}{%
+Distinguish a guaranteed answer from one that depends on an unresolved
+quantity.}
+Assume the residency and benefit conditions for the standard tax route
+hold. Let $G\in\mathbb N_0$ be the verified gross income and let the
+income threshold be an integer $T>0$. The unknown deduction is an integer
+$D\in[d_{\min},d_{\max}]$, where
+$0\le d_{\min}\le d_{\max}$ are given integers. Adjusted income is
+$I(D)=\max\{0,G-D\}$, and the applicant meets the income condition
+exactly when $I(D)<T$.
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item Prove that the income condition holds for every permitted $D$ if
+and only if $G-d_{\min}<T$.
+\item Prove that the income condition fails for every permitted $D$ if
+and only if $G-d_{\max}\ge T$.
+\item When neither condition from (a) or (b) holds, exhibit two permitted
+deductions giving different truth values for $I(D)<T$. Explain why the
+interval information then certifies neither a universally passing nor
+a universally failing income condition.
+\end{enumerate}
+\end{exercisechunk}

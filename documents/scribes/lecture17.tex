@@ -1,0 +1,1939 @@
+\documentclass[11pt,twoside]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[inline,shortlabels]{enumitem}
+\usepackage{xcolor}
+\usepackage{../misc_files/course-definition-boxes}
+\usepackage{microtype}
+\usepackage{array,booktabs,needspace}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage{../exercises/course-exercises}
+
+% Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
+\newcommand{\lecturerevised}{2026-11-07 09:29 UTC+00:00}
+\usepackage{eso-pic}
+\AddToShipoutPictureBG{%
+  \AtPageLowerLeft{%
+    \put(\LenToUnit{0.5\paperwidth},\LenToUnit{0.5in}){%
+      \makebox(0,0){\normalfont\footnotesize\color{black!60}Last revised: \lecturerevised}%
+    }%
+  }%
+}
+
+\usepackage[square,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,
+  urlcolor=blue!60!black,citecolor=blue!60!black]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+\crefname{exercise}{Exercise}{Exercises}
+\Crefname{exercise}{Exercise}{Exercises}
+
+% When including shared exercise chunks in the repository, uncomment:
+% \usepackage{../exercises/course-exercises}
+
+% Short refinements that may be skipped on a first reading.
+\usepackage{enotez}
+\DeclareInstance{enotez-list}{lecture}{list}{format=\normalsize,number={#1.}}
+\setenotez{list-name=Endnotes,list-style=lecture,backref=true}
+\crefname{endnote}{Endnote}{Endnotes}
+\Crefname{endnote}{Endnote}{Endnotes}
+
+
+\definecolor{courseblue}{HTML}{17365D}
+\newcommand{\E}{\mathbb E}
+\newcommand{\I}{\mathbb I}
+\renewcommand{\P}{\mathbb P}
+\newcommand{\R}{\mathbb R}
+\newcommand{\KL}{D}
+\newcommand{\TV}{\mathrm{TV}}
+\makeatletter
+\@for\@letter:=A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z\do{%
+  \expandafter\edef\csname c\@letter\endcsname{\noexpand\mathcal{\@letter}}}
+\makeatother
+\newcommand{\lecturenumber}{17}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\renewcommand{\thepage}{\lecturenumber--\arabic{page}}
+\renewcommand{\thesection}{\lecturenumber.\arabic{section}}
+\renewcommand{\theequation}{\lecturenumber.\arabic{equation}}
+
+\pagestyle{myheadings}
+\markboth{Lecture \lecturenumber: Reliability through local verification}
+{Lecture \lecturenumber: Reliability through local verification}
+
+% Course-wide notation convention:
+% Every vector is a column vector. If a matrix stores one vector per position,
+% row i contains the transpose of that vector. Write every row-shaped vector
+% explicitly as the transpose of a column vector.
+% Use n for the number of independent training examples. Use sentence case in
+% optional theorem titles. Use example environments for worked examples that
+% are referenced later. Reserve \boxed{} for literal boxes in diagrams.
+
+\hypersetup{pdftitle={Lecture 17: Reliability through local verification},pdfauthor={Csaba Szepesvari}}
+\begin{document}
+\begin{center}
+\fcolorbox{courseblue}{white}{%
+\begin{minipage}{0.92\textwidth}
+\vspace{1mm}
+\textbf{CMPUT 654: Mathematical Foundations of Modern AI Systems}
+\hfill Fall 2026
+\vspace{3mm}
+\begin{center}
+{\Large\bfseries Lecture 17: Reliability through local verification}
+
+\vspace{1mm}
+October 29, 2026
+\end{center}
+\vspace{2mm}
+\textit{Lecturer: Csaba Szepesv\'ari}\hfill
+\textit{Notes prepared by: Csaba Szepesv\'ari}
+\vspace{1mm}
+\end{minipage}}
+\end{center}
+
+How can an AI system verify answers whose supporting reasoning exceeds what
+the model can check in one call? We construct a runtime that checks a
+proposed answer and its explicit supporting steps using a verifier reliable
+on bounded inputs. Under the stated checking assumptions, every returned
+answer is correct. A suitable proof format preserves the reasoning power of
+first-order logic, and exhaustive search eventually succeeds whenever an
+accepted proof exists.
+
+\noindent\textbf{Reading guide.}
+\href{lecture16.pdf}{Lecture 16} studied how runtime interfaces extend
+reliable local computation. We now develop the reliability problem and
+verification runtime, establish the central guarantee in \cref{sec:general},
+then examine examples and complete search. The prerequisites are elementary
+logic and induction; the required first-order background is introduced where
+used. \Cref{sec:allocation} is optional reading on noisy checks. The
+appendices provide supporting constructions, proofs, and a truth-table
+alternative.
+
+\section{The reliability problem}
+\label{sec:contract}
+
+We want an AI system that answers natural-language requests reliably even
+when the input, output, or required reasoning exceeds what the model can
+check in one call. A request can include rules and data. We assume that
+bounded statements have their intended interpretation, or that the relevant
+input is already supplied as well-formed formulas. The problem is how to
+verify a long answer using a component whose reliable judgments are limited
+to bounded inputs.
+
+The system has three components with distinct responsibilities.
+\begin{description}[style=nextline,leftmargin=1.5em,labelindent=0pt]
+\item[Generator.]
+The model proposes an answer and a justification. Either can be wrong.
+We may require a mild textual format, such as separate fields for the
+answer, named supporting statements, and steps citing those statements.
+We assume that these formatting requirements do not change which answers
+and arguments the generator can produce. The generator supplies the
+reasoning, including any intermediate claims and case distinctions.
+\item[Bounded verifier.]
+On each input it receives within a fixed length bound, a checking component
+returns the correct Boolean judgment if the checking input is well-formed,
+and $0$ otherwise. A well-formed checking input includes the question
+and all context needed for its judgment. The verifier must be trained or
+otherwise supplied; its existence and correctness are assumptions of the
+construction.
+\item[Runtime.]
+A trusted program stores strings, parses the required fields, follows
+references, compares expressions, counts objects, and keeps track of
+completed checks and assumptions. Its storage and number of operations
+can grow with the task. The runtime cannot interpret or repair an informal
+argument. It constructs checking calls from the actual stored objects and
+returns only an answer whose required checks have passed.
+\end{description}
+The runtime can reject proposals with detectable format errors.\endnote{Formatting
+failures. The runtime can ask the generator to try again after a parsing
+failure. A strategy that only retries model proposals succeeds only if
+the generator eventually supplies an acceptable one. The formatting
+assumption concerns what the generator can express,
+not how many attempts it needs.}
+
+The desired guarantee has two parts. \emph{Soundness} means that every
+accepted answer satisfies the request, regardless of the mistakes made
+during generation. \emph{Completeness} will mean that the verification
+format admits evidence for every consequence in a specified class of
+reasoning tasks. The second requirement rules out the useless solution
+of rejecting every answer. Completeness of the format will not imply that
+a particular learned generator finds the evidence.
+
+For precision, let $\Sigma$ be a fixed finite alphabet containing distinct
+symbols $0$ and $1$, and write $\Sigma^*$ for its finite strings. Let
+$x,y,p\in\Sigma^*$ denote a task input, a candidate answer, and its
+\emph{certificate}: the finite evidence supplied to justify acceptance.
+Let $\mathcal Q\subseteq\Sigma^*\times\Sigma^*$ be the task's
+\emph{correctness relation}: $(x,y)\in\mathcal Q$ means that $y$ satisfies
+the request $x$, including its supplied rules and data. Specifying this
+relation does not assume a procedure for deciding it.
+Let $b\in\mathbb N$ be a fixed positive length bound, and let
+$W\subseteq\Sigma^{\le b}$ be the specified set of well-formed checking
+inputs. Let $v:W\to\{0,1\}$ give the correct judgment on these inputs.
+Membership in $W$ makes a question admissible; its correct answer can
+still be $0$. The model in checking mode implements a terminating function
+$f:\Sigma^{\le b}\to\{0,1\}$. For every string $w$ passed to the model
+in checking mode, we assume
+\begin{equation}
+ f(w)=
+ \begin{cases}
+ v(w),&w\in W,\\
+ 0,&w\notin W.
+ \end{cases}
+ \label{eq:trusted-checker}
+\end{equation}
+The runtime enforces the length bound before a call and may itself reject
+detectable format errors. It need not decide membership in $W$: a positive
+model judgment guarantees both $w\in W$ and $v(w)=1$. No model guarantee
+is needed on inputs that the runtime rejects without a call. To preserve
+completeness, the runtime's preliminary checks must admit the valid
+certificates constructed below. The same model may generate proposals
+and implement $f$ in separate calls.
+
+The finite domain makes bounded verification a precise learning target:
+\[
+ |\Sigma^{\le b}|=\sum_{j=0}^{b}|\Sigma|^j<\infty.
+\]
+In principle, a truth table specifies every required response. Finiteness
+provides neither an efficient way to obtain the labels nor a practical
+learning guarantee. Our question is what a runtime can achieve once this
+bounded capability is available.
+
+\section{What must be checked?}
+\label{sec:examples}
+
+Two natural-language tasks expose different verification obligations.
+The first has a long output with local requirements. The second combines
+facts using rules and must account for omitted information.
+
+\begin{example}[A list of instructions]
+\label{ex:writing}
+The user asks:
+\begin{quote}
+Give me 40 desk-tidying instructions. Each numbered entry must be one
+sentence, describe a concrete action, make sense without the other entries,
+and contain at most twelve words.
+\end{quote}
+\Needspace{8\baselineskip}
+The generator proposes a list beginning:
+\begin{enumerate}[label=\arabic*.,leftmargin=*]
+\item Place loose papers in a tray.
+\item Put pens and pencils in a cup.
+\item Wipe the clear surface with a cloth.
+\item Put them beside it.
+\end{enumerate}
+The fourth entry fails the requirement that it make sense independently:
+the pronouns have no referents within that entry. Even if the first three
+entries pass every local check, the complete answer still requires 40
+entries, every entry must pass, and the returned text must be the text
+that was checked.
+\end{example}
+
+The local judgments are useful only when the runtime checks their coverage
+and their connection to the requested output. A model could supply a
+correct explanation about a different list, or verify 39 of the 40 entries.
+Both proposals must fail. A final unchecked rewrite can also invalidate a
+previously verified answer.
+
+\begin{example}[Two eligibility rules]
+\label{ex:tax-rules}
+In a fictional tax system, the user supplies these complete rules:
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item An applicant meets the standard qualification exactly when the
+applicant is resident and has income below the limit.
+\item An applicant is eligible exactly when both conditions hold:
+the applicant meets the standard qualification or is a qualifying student;
+and the applicant has not received benefit B.
+\end{enumerate}
+The applicant is resident, has income below the limit, and has not received
+benefit B. Student status is unknown. The question is whether the applicant
+is eligible under the supplied rules.
+\end{example}
+
+The generator can answer without determining student status: residency and
+low income establish the standard qualification, which suffices for the
+first part of the second rule. The absence of benefit B establishes its
+other part. Omitting the benefit check would be invalid: a resident with
+low income who received B is ineligible under these rules. Verification
+must establish why the selected facts suffice.
+
+The tax example also identifies a limitation of local source checks.
+An additional rule elsewhere could exclude applicants under eighteen.
+A proof using only the two displayed rules would then be insufficient for
+the amended task. We need the relevant premises and exceptions to be
+supplied correctly, or a representation whose coverage can itself be
+verified. A complete finite acyclic dependency graph with explicit definitions and
+overrides is one manageable assumption.\endnote{Cyclic rules. Acyclicity supplies an evaluation order. Cycles can
+be meaningful under an explicit semantics, such as a specified least fixed
+point, but locally correct equations alone need not select that semantics.
+The composition proposition does not cover such a selection.} A graph of textual citations
+alone need not contain a later overriding clause. The main example uses
+the stipulated complete rules; \hyperref[app:source-dependencies]{Appendix~\ref*{app:source-dependencies}}
+explains how the graph assumption supports longer inputs.
+
+Neither example yet explains how to check arbitrarily long reasoning.
+Requiring the whole justification to fit a reliable call would retain the
+original limitation. The next section separates the logical judgment at
+a step from the mechanical work of identifying the statements used there.
+
+\section{A runtime for answers with explicit justifications}
+\label{sec:runtime}
+
+Given the retained task input $x$, the runtime receives an answer string
+$y$ and a certificate string $p$. The requested response has three fields:
+the answer, named statements, and justification steps. The certificate $p$
+encodes the latter two fields, including any proposed checking plan. Every
+step identifies its conclusion and supporting statements; temporary
+assumptions have explicit identifiers and scopes. Natural-language explanations may accompany these
+fields. Acceptance depends on the explicit records and the designated
+bounded judgments.
+
+\subsection{Fix the conditions for acceptance}
+\label{sec:writing}
+
+The runtime first fixes what the answer must establish. A proposed
+checking plan must cover the original request, including the representation
+of the returned answer. For the desk task, the generator can propose the
+following plan in fixed fields whose operations the runtime already
+implements:
+\begin{quote}
+\textbf{Answer representation:} a list of stored entry strings.\\
+\textbf{Count check:} the list has exactly 40 entries.\\
+\textbf{Word check:} every entry has at most twelve whitespace-separated
+words, excluding its number.\\
+\textbf{Model check on every entry:} the entry is one sentence, describes
+a concrete desk-tidying action, and makes sense without the other entries.\\
+\textbf{Returned answer:} the stored entries, numbered in order, with
+their text unchanged.
+\end{quote}
+The runtime supplies the original request and these plan fields to the
+checking model, together with the question:
+\begin{quote}
+For every list represented and returned as specified in this plan, does
+passing all the listed checks guarantee that the answer satisfies every
+requirement of the request?
+\end{quote}
+We assume that the request, plan, question, and meanings of the predefined
+operations together fit one bounded checking input. A response of $1$
+certifies the plan's sufficiency for any list; the actual list need not
+fit in that call. For example, a plan that checks only the count and word
+limit must be rejected: forty entries consisting of ``It looks nice.''
+would pass those checks without giving concrete desk-tidying actions.
+After the plan is accepted, the runtime executes the operations specified
+by the same fields. The generator supplies the plan; the model judges its
+adequacy; the runtime performs every required check and controls the returned
+text.
+
+The runtime then fixes a token limit for each entry so that the complete
+checking input has length at most $b$. Twelve words alone would not give a
+token bound. It counts entries and words mechanically and constructs checks
+such as:
+\begin{quote}
+Does ``Place loose papers in a tray.'' consist of one sentence describing
+a concrete desk-tidying action that can be understood without any other entry?
+\end{quote}
+The verifier answers about that actual stored string. A generator-supplied
+statement that the check passed is not evidence of success. If an entry
+fails, the generator can replace it, for example with ``Place spare
+notebooks on the shelf.'' The runtime rechecks all applicable conditions
+on the replacement.
+
+For the tax task, the required conclusion is eligibility of the applicant
+identified in the input. The source rules and the applicant facts are
+retained with their meanings and references. The conclusion to be proved
+is fixed before checking the proposed argument. At the end, the runtime
+matches the proof's conclusion with that target and returns the corresponding
+answer. It does not make an unrestricted semantic call on the entire
+request, answer, and proof.
+
+More generally, the task must supply a correctly interpreted target
+condition, or its adequacy must be established by bounded checks and a
+justified decomposition. The target may refer to a long answer through its
+stored representation. The runtime binds those references to the actual
+answer. Assuming correct interpretation of bounded statements does not
+justify discarding an unprocessed part of a long source.
+
+\subsection{Expose the reasoning steps}
+\label{sec:rules}
+
+Logical notation lets the runtime recognize an inference without
+interpreting a paragraph. We need only a few constructions initially:
+$B\land C$ means both statements hold, $B\lor C$ means at least one holds,
+$B\Rightarrow C$ means that $B$ implies $C$, and $\neg B$ means that $B$
+is false. The letters in these patterns stand for whole statements.
+The proof format may spell the connectives as reserved words such as
+``and'' and ``implies.''
+
+For the tax example, use the short statement names \textsf{resident},
+\textsf{lowIncome}, \textsf{standard}, \textsf{student},
+\textsf{receivedB}, and \textsf{eligible}. Every name refers to the same
+applicant throughout the proof. One direction of each supplied ``exactly
+when'' rule gives
+\begin{equation}
+\begin{split}
+ (\mathsf{resident}\land\mathsf{lowIncome})&\Rightarrow\mathsf{standard},\\
+ ((\mathsf{standard}\lor\mathsf{student})\land\neg\mathsf{receivedB})
+   &\Rightarrow\mathsf{eligible}.
+\end{split}
+\label{eq:tax-directions}
+\end{equation}
+These implications are obtained from the correctly interpreted source
+rules. Together with the three applicant facts, they suffice for a proof.
+
+\Needspace{14\baselineskip}
+\begin{example}[The proposed tax derivation]
+\label{ex:proof-format}
+After naming the source rules and facts, the generator supplies these steps:
+\begin{center}
+\small
+\begin{tabular}{clp{0.35\textwidth}}
+\toprule
+Line & Conclusion & Justification\\
+\midrule
+1 & $\mathsf{resident}\land\mathsf{lowIncome}$ & Join the two supplied facts\\
+2 & $\mathsf{standard}$ & First rule, line 1\\
+3 & $\mathsf{standard}\lor\mathsf{student}$ & Infer a disjunction from line 2\\
+4 & $(\mathsf{standard}\lor\mathsf{student})\land\neg\mathsf{receivedB}$
+ & Join line 3 and the supplied benefit fact\\
+5 & $\mathsf{eligible}$ & Second rule, line 4\\
+\bottomrule
+\end{tabular}
+\end{center}
+Each justification has a fixed rule name and explicit premise references
+in the record format. The descriptions above explain those fields.
+No step requires a judgment about the unknown student status. An exhaustive truth-table alternative appears in
+\hyperref[app:truth-tables]{Appendix~\ref*{app:truth-tables}}.\endnote{Tseitin encoding.
+For a propositional formula $F$ with $s$ connectives of bounded arity, introduce a variable
+for each intermediate value and constrain it by the corresponding gate
+equation. For $z\leftrightarrow(u\land v)$ the clauses are
+$(\neg z\lor u)$, $(\neg z\lor v)$, and $(z\lor\neg u\lor\neg v)$.
+Together with a unit clause asserting the root, this produces $O(s+1)$
+clauses of at most three literals for the usual unary and binary Boolean
+basis. Write $T_F$ for the conjunction of these clauses. If $a$ assigns
+original variables and $b$ assigns new variables,
+$F(a)=1$ if and only if $\exists b\,T_F(a,b)=1$.
+The representation is equisatisfiable, with identifier-encoding costs
+counted separately from the number of literal occurrences. It avoids
+potentially exponential growth from distributing connectives to obtain
+CNF. It does not guarantee efficient satisfiability search or short
+unsatisfiability certificates.}\label{en:tseitin}
+\end{example}
+
+The rule used at lines 2 and 5 has the fixed pattern
+\begin{equation}
+ \frac{B\Rightarrow C\qquad B}{C}.
+ \label{eq:modus-pattern}
+\end{equation}
+A \emph{rule schema} is such an inference pattern, with typed places for
+expressions. The runtime checks that the first cited statement is an
+implication, that its antecedent is exactly the second cited statement,
+and that its consequent is exactly the proposed conclusion. Those are
+syntactic tests on the stored expressions. The logical judgment is the
+same fixed pattern for every application.
+
+Crucially, $B$ and $C$ can be arbitrarily long. The runtime compares their
+complete stored representations and then submits a bounded request
+containing the rule code and the structural tests' results. The request
+uses fixed local names for the pattern's positions. Unbounded storage
+identifiers stay in the runtime. Giving two different expressions the same
+local name cannot make them match. The runtime computes the test results;
+the generator cannot supply trusted flags.
+
+Other rules require equally explicit bookkeeping. To establish
+$B\Rightarrow C$ by deriving $C$ under a temporary assumption $B$, the
+runtime must record that dependence. Deriving the implication
+\emph{discharges} the temporary assumption: the proof establishes
+$B\Rightarrow C$ without retaining that assumption as a premise. A
+conclusion still depending on $B$ cannot be reused unconditionally.
+For reasoning about every number or object, quantifiers add mechanically
+checkable variable and substitution conditions. We introduce their scope
+in the next section; the exact checks appear in the proof-format appendix.
+
+\subsection{Check dependencies and return the checked answer}
+
+The complete runtime verifies the records in dependency order. A
+\emph{source step}, which supplies a fact without an inference from earlier
+steps, must refer to actual supplied premises or to facts established by
+the designated bounded checks on actual data. Every later record must
+apply an allowed inference to available earlier records, with its
+assumptions recorded correctly. Missing fields, unknown references,
+cyclic justifications, and unmatched expressions cause rejection.
+
+The final obligation is bound to the returned answer. For the desk task,
+the runtime verifies every required list position and returns exactly the
+checked strings. For the tax task, it requires the target eligibility
+statement about the given applicant. A valid proof about another applicant
+cannot pass. The runtime performs all required checks itself, even when
+the generator supplies a proposed order or declares a step complete.
+
+\Needspace{8\baselineskip}
+\section{Sound answers without losing logical consequence}
+\label{sec:general}
+
+The runtime must both reject unsound arguments and accept enough correct
+ones to support general reasoning. The first property follows by induction
+through the checked steps. For the second, we use a complete logic and show
+that its derivations can be written in the required format without new
+mathematical reasoning.
+
+\subsection{The logic used for the guarantee}
+
+\emph{First-order logic} extends the connectives above with variables for
+objects, functions and predicates of fixed arities (numbers of arguments), and quantifiers
+$\forall$ (``for every'') and $\exists$ (``there exists''). A \emph{term},
+such as $g+d$, denotes an object. A \emph{formula}, such as $g<20{,}000$,
+expresses a condition. A variable occurrence is \emph{free} when it lies
+outside the scope of a quantifier for that variable. A \emph{sentence} is
+a formula with no free variables. For example,
+$\forall g\,\forall d\,[g\ge0\land d\ge0\Rightarrow\max(0,g-d)\le g]$
+is a sentence in an arithmetic language. Arithmetic properties require
+appropriate premises about the symbols; logic alone does not give them.
+
+Fix a first-order language with a finite vocabulary, and let $\mathcal S$
+be its set of sentences. Fix a standard classical first-order
+\emph{calculus}: a specified collection of inference rules, including rules
+for equality and temporary assumptions. The full rule list is fixed, not
+chosen afresh by the generator. For the representation and cost claims,
+an \emph{explicit derivation} is a finite proof tree recording every
+formula occurrence, inference rule, rule parameter, and assumption discharge.
+Write $\Gamma\subseteq\mathcal S$ for a finite set of premise
+sentences and $A\in\mathcal S$ for a target sentence. The notation
+$\Gamma\vdash A$ means that a finite derivation of $A$ from $\Gamma$ exists
+in this calculus. The notation $\Gamma\models A$ means that every
+interpretation of the symbols satisfying $\Gamma$ also satisfies $A$.
+The classical soundness and completeness theorem states
+\begin{equation}
+ \Gamma\vdash A\quad\Longleftrightarrow\quad\Gamma\models A.
+ \label{eq:fol-complete}
+\end{equation}
+We use this theorem as background. Its role is to identify exactly which
+conclusions a complete set of inference rules can establish.
+
+\subsection{The system guarantee}
+
+The runtime's acceptance procedure has type
+$R^f:(\Sigma^*)^3\to\{0,1\}$. Its internal proof checker has type
+\[
+ C^f:\operatorname{Fin}(\mathcal S)\times\mathcal S\times\Sigma^*
+       \longrightarrow\{0,1\},
+\]
+where $\operatorname{Fin}(\mathcal S)$ is the set of finite subsets of
+$\mathcal S$. The decision $C^f(\Gamma,A,p)$ concerns a record $p$ once
+its premises and target have been fixed. Both procedures terminate on every supplied
+finite record, rejecting invalid syntax. The notation separates checking
+a formal derivation from the additional obligations connecting that
+derivation to a task.
+
+\Needspace{15\baselineskip}
+\begin{theorem}[Reliability through bounded verification]
+\label{thm:runtime}
+Use the runtime described in \cref{sec:runtime}, with the fixed classical
+first-order calculus and the structured proof construction in
+\hyperref[app:proof-format]{Appendix~\ref*{app:proof-format}}. Assume that the
+runtime's mechanical operations are correct and the checking model satisfies
+\eqref{eq:trusted-checker}. Assume that the source and target validation establishes true
+premises under the intended interpretation and a target condition sufficient
+for the actual task. Then the following properties hold.
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item \textbf{Sound answers.} For every task $x$, candidate $y$, and
+certificate $p$ covered by these assumptions,
+\begin{equation}
+ R^f(x,y,p)=1\quad\Longrightarrow\quad
+ (x,y)\in\mathcal Q.
+ \label{eq:runtime-soundness}
+\end{equation}
+The implication holds for every sequence of generator proposals.
+\item \textbf{Complete proof checking.} For every finite first-order
+premise set $\Gamma$ and sentence $A$,
+\begin{equation}
+ \exists p\in\Sigma^*\;C^f(\Gamma,A,p)=1
+ \quad\Longleftrightarrow\quad\Gamma\models A.
+ \label{eq:fol-local}
+\end{equation}
+Every explicit annotated proof tree deriving $A$ from $\Gamma$ has a
+mechanical encoding
+in the accepted format. Encoding length, encoding time, and verification
+time are polynomial in the full written length of the derivation and its
+premises and conclusion. No additional proof search is needed.
+\end{enumerate}
+The designated domain $W$ includes both the bounded source judgments
+and the finite logical-rule requests constructed in the appendix.
+The checking bound $b$ is independent of the lengths of inputs, formulas,
+answers, and proofs. The runtime's storage and total work may grow with
+all of those lengths.
+\end{theorem}
+\begin{proof}
+For (i), consider an accepted certificate under the intended interpretation.
+Every positive model judgment concerns an input in $W$ and equals its
+correct value under $v$, by \eqref{eq:trusted-checker}. Every source step
+is therefore true by source validation. At an inference, its
+premises have already been checked, the runtime has established that the
+actual expressions match the rule, and the bounded judgment licenses that
+rule with its checked side conditions. Induction through the proof shows
+that each conclusion follows from its recorded undischarged assumptions.
+At the final conclusion, only validated source premises remain. The target
+therefore holds. Its checked connection to the task and the runtime's
+binding to the actual returned answer give \eqref{eq:runtime-soundness}.
+For the list procedure, the induction adds one verified entry at a time,
+and coverage establishes the universal requirement on the returned list.
+
+For (ii), the proof format records each formula, rule, premise reference,
+and assumption discharge of an explicit derivation. Serializing these
+records preserves the derivation. Conversely, every accepted record
+reconstructs a valid derivation because the runtime checks all of those
+fields. The detailed construction and polynomial bounds are proved in
+\hyperref[app:proof-format]{Appendix~\ref*{app:proof-format}}. Thus accepted
+records exist exactly when $\Gamma\vdash A$. Equation~\eqref{eq:fol-complete}
+gives the equivalence with $\Gamma\models A$.
+\end{proof}
+
+The first part explains what the runtime must enforce for an AI answer.
+The second ensures that the required proof representation loses no
+first-order consequences once the premises and target are fixed.
+Any algorithm producing explicit derivations in the chosen calculus can
+be followed by the mechanical encoder. The source proof must already
+specify its inferences and parameters; the polynomial bound is measured
+against that explicit proof, not a compressed informal explanation.
+The mild formatting assumption concerns the generator's ability to supply
+the requested fields. Logical completeness establishes the separate fact
+that adequate formal evidence exists.
+
+The resulting \emph{length generalization through the runtime} is exact:
+one fixed bounded verifier supports arbitrarily long verified arguments,
+provided the runtime performs the required storage and bookkeeping.
+Long formulas stay in storage; only their inference patterns and the
+results of mechanical matching enter the bounded logical calls.
+\endnote{Short formulas in proofs. In an extended Frege system, a
+propositional proof system allowing fresh names for formulas, let
+$\lambda(\pi)$ count proof lines and let $\ell(A)$ count occurrences of
+atoms and nullary connectives in $A$. For a fixed such system, there is a
+constant $c$ such that every proof $\pi$ of a tautology $A$ has a replacement
+proof $\pi'$ satisfying
+\[
+ \lambda(\pi')\le c(\lambda(\pi)+\ell(A)),\qquad
+ \max_{B\text{ a line of }\pi'}\ell(B)\le c\ell(A).
+\]
+The formula-occurrence measure differs from the encoded token length of
+names, and the bound depends on the conclusion. The lecture's runtime
+does not require whole proof formulas to have uniformly bounded length.
+The bibliographical notes give the source and exact convention.}\label{en:short-formulas}
+
+\subsection{What extends beyond this logic?}
+
+Sound acceptance extends to any reasoning system whose steps are sound
+and whose structural conditions the runtime checks correctly. The proof
+of part (i) uses those properties, not a special feature of first-order
+syntax. Domain-specific bounded judgments can supply additional premises,
+as the sentence judgments do in the desk task. Every such judgment still
+needs its stipulated correctness guarantee.
+
+Preservation of all explicit derivations also extends when the rule
+instances and their side conditions have the same mechanical checking
+structure. The quantitative overhead depends on the chosen representation.
+A new proof language needs its own encoding argument; no polynomial
+conversion from every possible proof formalism is being claimed.
+
+Completeness for \emph{semantic consequence} depends on the logic.
+Equation~\eqref{eq:fol-local} uses the completeness of classical first-order
+logic. For a different logic, sound checking still preserves correctness,
+but the same equivalence requires an appropriate completeness theorem.
+Even in first-order arithmetic, the equivalence concerns truth in all
+models of the supplied axioms. It does not say that a fixed effective
+arithmetic theory proves every statement true of the intended natural
+numbers.
+
+For the natural-language interface, the scope is equally specific. The
+theorem applies when the required source facts and target conditions have
+the assumed verified interpretation. Bounded checks on a long text do not
+by themselves establish that every relevant clause has been accounted for.
+The tax dependency representation supplies one way to meet that obligation.
+
+\section{What the runtime makes possible}
+\label{sec:payoff}
+
+The guarantee supports two distinct extensions: answers much longer than
+a checking call, and arguments combining long data with symbolic reasoning.
+We return to the same requests to see what each extension provides.
+
+\subsection{Arbitrarily long lists with the stated properties}
+
+Let $\ell\in\mathbb N$ be the entry-length limit fixed by the plan,
+and let $P:\Sigma^{\le\ell}\to\{0,1\}$ indicate whether an entry
+satisfies all the per-entry conditions of the desk request. For a requested
+count $m\in\mathbb N$, let $y$ encode a candidate list
+$(s_1,\ldots,s_m)$, with $s_i\in\Sigma^{\le\ell}$. The runtime checks
+the list length and $P(s_i)=1$ for each index.
+After the first $k$ successful entry checks, it has established
+\[
+ \bigwedge_{i=1}^{k}[P(s_i)=1].
+\]
+The next check extends the conjunction. At $k=m$, exact rendering and
+coverage establish the request. Each entry remains within the fixed
+checking budget even as $m$ grows.
+
+For arbitrary counts, the per-entry requirement and list construction
+remain fixed; the input count is a separately parsed integer, compared
+mechanically with the number of entries. The runtime does not submit a
+long numeral to a semantic check. This input convention supports every
+finite $m$, including outputs longer than a model context. The generator
+can supply entries in batches and repair a failed entry while retaining
+others. Reuse is sound because the conditions in this request apply to
+each entry independently. A requirement relating different entries would
+need additional checks; the first exercise asks for one such extension.
+
+\subsection{Eligibility with a long ledger and unknown deductions}
+\label{sec:arithmetic}
+
+The tax task can require a proof that goes beyond evaluating the supplied
+Boolean conditions. The following extension asks for an answer valid for
+an unresolved numerical quantity.
+
+\begin{example}[Unknown deductions and a long ledger]
+\label{ex:ledger}
+The user supplies the earlier eligibility rules and asks:
+\begin{quote}
+Here is my complete list of income payments. I am resident and have not
+received benefit B. I do not yet know which deductions will be approved.
+Can you establish that I am eligible regardless of those approvals?
+\end{quote}
+The additional rules define gross income as the sum of the listed
+nonnegative integer payments, in a common currency unit. Approved deductions
+have a nonnegative total. Adjusted income is gross income minus that total,
+with a minimum of zero. The income limit is 20,000.
+
+Write $\mathbb N_0=\{0,1,2,\ldots\}$ and let $N\in\mathbb N_0$
+be the number of supplied payments. Write
+$g_1,\ldots,g_N\in\mathbb N_0$ for the complete payment list,
+$D\in\mathbb N_0$ for the unknown deduction total, $G$ for gross income,
+and $I$ for adjusted income. Then
+\begin{equation}
+ G=\sum_{i=1}^{N}g_i,\qquad I=\max\{0,G-D\}.
+ \label{eq:adjusted-income}
+\end{equation}
+Subtraction is integer subtraction, and the low-income condition is
+$I<20{,}000$. These short definitions are assumed correctly interpreted.
+\end{example}
+
+The generator proposes proving $G<20{,}000$. To use that condition, it
+must justify why no permitted deduction total can invalidate the answer.
+
+\begin{lemma}[A uniform bound on adjusted income]
+\label{lem:income}
+For every $G,D\in\mathbb N_0$,
+\begin{equation}
+ 0\le\max\{0,G-D\}\le G.
+ \label{eq:income-bound}
+\end{equation}
+Consequently, $G<20{,}000$ implies $I<20{,}000$ for every permitted $D$.
+\end{lemma}
+\begin{proof}
+Nonnegativity follows from the maximum with zero. If $D\le G$, then
+$I=G-D\le G$ because $D\ge0$. If $D>G$, then $I=0\le G$ because
+$G\ge0$. The cases are exhaustive. In either case,
+$G<20{,}000$ gives $I\le G<20{,}000$.
+\end{proof}
+
+The generator writes the proof with arbitrary nonnegative $G,D$ and two
+explicit case blocks. Each block derives the same conclusion, and the
+case assumptions are discharged. A calculation for $D=0$ alone would not
+establish the requested universal statement. The source premises for the
+formal derivation include the needed order, subtraction, and maximum rules.
+
+The remaining task is to certify the actual gross income. The generator
+supplies partial sums
+\begin{equation}
+ s_0=0,\qquad s_i=s_{i-1}+g_i\quad(1\le i\le N),\qquad s_N=G.
+ \label{eq:partial-sums}
+\end{equation}
+The runtime obtains each $g_i$ from the original list, checks $s_0=0$,
+binds each repeated $s_i$ to the same value, and checks every addition.
+It then checks $s_N=G$ and the final comparison $G<20{,}000$.
+Coverage prevents omission of a payment. Induction gives
+$s_i=\sum_{j=1}^{i}g_j$, so the last value is the correct total.
+For $(g_1,g_2,g_3)=(7200,6850,4950)$, the certificate supplies
+\[
+ (s_0,s_1,s_2,s_3)=(0,7200,14050,19000),\qquad 19000<20000.
+\]
+The same format covers an arbitrarily long list. For larger thresholds,
+individual numerals may also be long. Each addition can be checked by
+supplying its carries: a column requires only two input digits, a result
+digit, and the incoming and outgoing carry. The runtime checks every column
+and the boundary carries. \hyperref[app:arithmetic]{Appendix~\ref*{app:arithmetic}}
+gives the calculation proving that these local checks establish the full
+addition.
+
+The accepted certificate combines a fact about the actual ledger with a
+proof covering all permitted deduction values. Residency, the income bound,
+and the absence of benefit B then give eligibility by the earlier argument.
+Student status and the actual deduction total are unnecessary. The runtime
+has verified a conclusion that depends on a long input and an unbounded
+family of possibilities, using bounded calls and mechanical bookkeeping.
+
+Failure of this sufficient condition does not prove ineligibility. For
+example, $G=20{,}000$ and $D=1$ give $I=19{,}999$. A different proof may
+succeed. Checking every addition can also cost as much as performing it;
+the general guarantee is about reliability. Avoiding the unresolved
+deduction calculation is a benefit of the particular proved inequality.
+
+\section{From verification to complete search}
+\label{sec:search}
+
+A total verifier turns certificate existence into eventual success under
+exhaustive search. On input $x$, enumerate all pairs $(y,p)$ of finite
+strings in increasing total length, using a fixed order on $\Sigma$ to break ties lexicographically. Run
+$R^f(x,y,p)$ for each pair, returning $y$ at the first acceptance. The
+runtime's termination on malformed records matters: a rejected candidate
+must not prevent later candidates from being reached.
+
+\begin{proposition}[Complete search from a total verifier]
+\label{prop:complete-search}
+For every covered task $x$, exhaustive search returns an answer if and only
+if there are finite strings $y,p$ with $R^f(x,y,p)=1$. Every returned answer
+satisfies the request.
+\end{proposition}
+\begin{proof}
+Soundness gives correctness at acceptance. If an accepting pair $(y_*,p_*)$
+exists, only finitely many pairs precede it because $\Sigma$ is finite.
+Every preceding check terminates, so search reaches that pair after finite
+time unless an earlier pair has already been accepted. If no accepting
+pair exists, no answer is returned.
+\end{proof}
+
+For a fixed first-order target $A$, enumerate proof strings and use
+$C^f(\Gamma,A,p)$. By \cref{thm:runtime}, a proof is found exactly when
+$\Gamma\models A$. For the ledger with gross income 19,000, the partial
+sums and the deduction-independent bound supply a finite certificate, so
+complete search eventually certifies eligibility. A learned generator can
+prioritize useful candidates. Completeness remains if the schedule still
+reaches every finite candidate when no earlier candidate is accepted.
+Alternating enumeration with time-limited model proposals is one sufficient
+schedule.
+
+The reasoning power includes every terminating computation. A deterministic machine's
+finite configuration and transition rules can be represented by first-order
+terms and axioms. Starting from the actual input configuration, each step
+of a terminating run gives a finite block of derivation steps; the last configuration
+certifies the output. A fixed universal machine suffices for all programs.
+\endnote{Encoding terminating computations. For a fixed deterministic machine, a
+configuration is a term $\operatorname{cfg}(q,\ell,a,r)$: $q$ is a state
+constant, $a$ is the scanned tape-symbol constant, and $\ell,r$ are finite-list
+terms for the tape on either side, nearest symbol first. Explicit list
+constructors include the empty list; cells beyond the lists are blank.
+Finite transition rules, including empty-neighbor cases, give first-order
+axioms for $\operatorname{Step}(c,c')$. Add
+$\operatorname{Reach}(c_0)$ for the mechanically encoded initial
+configuration of the actual program and input, and the universal closure of
+$\operatorname{Reach}(c)\land\operatorname{Step}(c,c')\Rightarrow
+\operatorname{Reach}(c')$. Every finite run has a finite reachability proof.
+These axioms have a model whose reachable configurations are exactly those
+of the actual run. A proved reachable halting configuration therefore has
+the correct output, which the runtime matches mechanically to $y$.
+The construction certifies execution of the supplied program; answering an
+application's request also requires the program's specified output to
+satisfy that request.}\label{en:computation}
+Thus complete search can recover the output whenever such a computation
+terminates. The guarantee gives no useful time bound.
+
+Failure to find a proof is not a certificate of the opposite conclusion:
+$\Gamma\not\vdash A$ need not imply $\Gamma\vdash\neg A$. The premises
+may leave the question undecided. Within the class of tasks having accepted
+certificates, the remaining algorithmic problem is the efficiency of search
+and verification. Better generation, reuse of verified work, and checking
+partial arguments can all matter. We examine one narrower cost question
+next and leave the joint design of search and verification for further work.
+
+\section{Optional reading: allocating confidence across checks}
+\label{sec:allocation}
+
+Perfect local checking isolates the main certification question. A separate
+runtime-design problem arises when judgments have unequal correctness
+margins: how should computation be allocated to make a finite collection
+of decisions jointly reliable? We first allocate repetitions using known
+margins, then let the observed judgments determine when to stop.
+
+Fix $m$ binary questions with true answers $b_1,\ldots,b_m\in\{0,1\}$.
+For question $i$, repeated model answers are random variables $Y_{ij}\in\{0,1\}$;
+define correctness indicators $X_{ij}=\I\{Y_{ij}=b_i\}$. For each fixed
+$i$, assume the $X_{ij}$ are independent across $j$ and satisfy
+\begin{equation}
+ \P(X_{ij}=1)\ge\tfrac12+\gamma_i,
+ \qquad 0<\gamma_i\le\tfrac12.
+ \label{eq:margin-assumption}
+\end{equation}
+The questions and positive costs $c_i$ are fixed and known; the correct
+bits $b_i$ are unknown. The margins $\gamma_i$ are fixed lower bounds,
+supplied to the first procedure and withheld from the second.
+No independence between different questions is required. One judgment
+on question $i$ costs $c_i$. All probabilities and expectations in this
+section refer to the joint observation streams $(Y_{ij})$.
+The target is to return estimates
+$\widehat b_1,\ldots,\widehat b_m$ satisfying
+\begin{equation}
+ \P\!\left(\bigcap_{i=1}^m\{\widehat b_i=b_i\}\right)\ge1-\delta,
+ \qquad 0<\delta<1.
+ \label{eq:joint-confidence}
+\end{equation}
+
+\subsection{Allocating repetitions when the margins are known}
+
+Known margins determine a sufficient number of repetitions for each
+question. The remaining choice is how to divide the total error allowance.
+Use majority voting after an odd number $n_i$ of repetitions for question
+$i$. If the vote is wrong, at most $n_i/2$ judgments were correct.
+The one-sided Hoeffding inequality gives
+\begin{equation}
+ \P(\widehat b_i\ne b_i)
+ \le \P\!\left(\sum_{j=1}^{n_i}X_{ij}\le n_i/2\right)
+ \le e^{-2n_i\gamma_i^2}.
+ \label{eq:majority-bound}
+\end{equation}
+For completeness, the inequality used here says that independent
+$Z_1,\ldots,Z_n\in[0,1]$ obey
+$\P(\sum_j(Z_j-\E[Z_j])\le-t)\le e^{-2t^2/n}$ for $t\ge0$.
+Apply it with $t=n_i\gamma_i$, since
+$\sum_j\E[X_{ij}]\ge n_i(1/2+\gamma_i)$.
+A union bound then yields
+\begin{equation}
+ \P\!\left(\bigcup_{i=1}^m\{\widehat b_i\ne b_i\}\right)
+ \le\sum_{i=1}^m e^{-2n_i\gamma_i^2}.
+ \label{eq:union-confidence}
+\end{equation}
+
+Equal error allowances $\delta/m$ are sufficient but can be costly when
+questions have different margins or judgment costs. The next proposition
+optimizes this particular sufficient bound.
+
+\begin{proposition}[Optimal allocation for a concentration bound]
+\label{prop:allocation}
+Let $a_i=c_i/(2\gamma_i^2)$ and $A_{\mathrm{cost}}=\sum_i a_i$.
+The continuous optimization problem
+\begin{equation}
+ \min_{n_i\ge0}\sum_{i=1}^m c_i n_i
+ \quad\text{subject to}\quad
+ \sum_{i=1}^m e^{-2n_i\gamma_i^2}\le\delta
+ \label{eq:allocation-problem}
+\end{equation}
+has the unique solution
+\begin{equation}
+ \delta_i^*=\frac{\delta a_i}{A_{\mathrm{cost}}},\qquad
+ n_i^*=\frac{1}{2\gamma_i^2}\log\frac{A_{\mathrm{cost}}}{\delta a_i}.
+ \label{eq:allocation-solution}
+\end{equation}
+Rounding each $n_i^*$ up to the smallest odd positive integer gives a
+majority-vote algorithm satisfying \eqref{eq:joint-confidence}, at cost
+less than $\sum_i c_i n_i^*+2\sum_i c_i$.
+\end{proposition}
+\begin{proof}
+Set $\delta_i=e^{-2n_i\gamma_i^2}$. Every feasible $\delta_i$ lies in
+$(0,\delta]$, and the objective becomes
+$\sum_i a_i\log(1/\delta_i)$. The sum constraint must be tight at the
+optimum because increasing any $\delta_i$ decreases the objective.
+The objective is strictly convex, diverges when any $\delta_i$ approaches
+zero, and has derivative $-a_i/\delta_i$. With a Lagrange multiplier
+$\lambda$ for $\sum_i\delta_i=\delta$, stationarity gives
+\[
+ -a_i/\delta_i+\lambda=0,\qquad
+ \lambda=A_{\mathrm{cost}}/\delta.
+\]
+Thus \eqref{eq:allocation-solution} is the unique optimum. Rounding upward
+decreases each error bound in \eqref{eq:union-confidence} and adds less
+than two repetitions per question, proving both remaining claims.
+\end{proof}
+
+The allocation permits larger error allowances for questions that are
+more costly to make reliable, as measured by $a_i$. For example, with
+equal judgment costs and $\gamma_1=2\gamma_2$, we have $a_2=4a_1$ and
+$(\delta_1^*,\delta_2^*)=(\delta/5,4\delta/5)$. The weaker margin still
+makes repetitions expensive through the factor $1/\gamma_2^2$.
+
+The proposition optimizes a continuous relaxation of a sufficient
+Hoeffding and union-bound guarantee. It does not establish minimum
+expected cost among all possible algorithms.
+
+\subsection{Stopping when the margins are unknown}
+\label{sec:unknown-margins}
+
+An unknown margin prevents choosing the repetition count in advance.
+The runtime can use a \emph{sequential test}, whose sample count is
+determined from the observations collected so far. Here the test collects
+judgments until their empirical mean is sufficiently far from $1/2$.
+The distance needed for stopping must account
+for every inspection of the data. Reusing a fixed-sample error allowance
+at arbitrarily many inspections would not provide the same guarantee.
+
+Retain \eqref{eq:margin-assumption}, but supply no $\gamma_i$ to the
+runtime. Fix $0<\delta<1/2$. For question $i$, the empirical mean and its
+expectation after $n$ judgments are
+\begin{equation}
+ \widehat\mu_i(n)=\frac1n\sum_{j=1}^nY_{ij},\qquad
+ \overline\mu_i(n)=\frac1n\sum_{j=1}^n\E[Y_{ij}].
+ \label{eq:sequential-means}
+\end{equation}
+The runtime observes only the empirical mean. The correctness assumption
+implies
+\[
+ (2b_i-1)\bigl(\overline\mu_i(n)-1/2\bigr)\ge\gamma_i
+ \qquad\text{for every }n\ge1.
+\]
+Thus the expected fraction of ones always lies on the correct side of
+$1/2$, even when the repetition distributions differ.
+
+Process the questions in order. For each question, inspect the running
+mean at total sample counts $n_k=2^k$, for $k=0,1,\ldots$, retaining
+previous observations. Assign each inspection an error allowance and radius
+\begin{equation}
+ \alpha_{i,k}=\frac{\delta}{m(k+1)(k+2)},\qquad
+ r_k=\sqrt{\frac{\log\!\bigl(2m(k+1)(k+2)/\delta\bigr)}{2n_k}}.
+ \label{eq:sequential-radius}
+\end{equation}
+Stop question $i$ at the first inspected count satisfying
+\begin{equation}
+ |\widehat\mu_i(n_k)-1/2|>r_k,\qquad
+ \widehat b_i=\I\{\widehat\mu_i(n_k)>1/2\}.
+ \label{eq:sequential-stop}
+\end{equation}
+If the inequality fails, double the total number of judgments and inspect
+again. After every question has stopped, return the answer vector.
+
+\begin{proposition}[Reliable decisions with unknown margins]
+\label{prop:unknown-margins}
+Under \eqref{eq:margin-assumption}, the procedure
+\eqref{eq:sequential-radius}--\eqref{eq:sequential-stop} terminates almost
+surely and satisfies \eqref{eq:joint-confidence}. Let $N_i$ be the random
+number of judgments used for question $i$ and let $C=\sum_i c_iN_i$.
+There is a universal constant $K_0$ such that
+\begin{equation}
+ \E[C]\le K_0\sum_{i=1}^m\frac{c_i}{\gamma_i^2}
+ \left(\log\frac m\delta+\log\log\frac e{\gamma_i}\right).
+ \label{eq:unknown-margin-cost}
+\end{equation}
+The procedure uses neither the margins nor a common positive lower bound
+on them.
+\end{proposition}
+\begin{proof}
+The two-sided Hoeffding inequality and \eqref{eq:sequential-radius} give
+\[
+ \P\bigl(|\widehat\mu_i(n_k)-\overline\mu_i(n_k)|>r_k\bigr)
+ \le 2e^{-2n_kr_k^2}=\alpha_{i,k}.
+\]
+The error allowances sum to $\delta$, since
+$\sum_{k\ge0}1/((k+1)(k+2))=1$. A union bound therefore gives
+probability at least $1-\delta$ to the event
+\[
+ \cG=\bigcap_{i=1}^m\bigcap_{k\ge0}
+ \{|\widehat\mu_i(n_k)-\overline\mu_i(n_k)|\le r_k\}.
+\]
+On $\cG$, the interval
+$[\widehat\mu_i(n_k)-r_k,\widehat\mu_i(n_k)+r_k]$ contains
+$\overline\mu_i(n_k)$. When the interval excludes $1/2$, its side must
+therefore agree with $b_i$.
+
+To bound the cost, let $k_i$ be the first stage with $r_{k_i}\le\gamma_i/4$.
+Write $L_i=\log(m/\delta)+\log\log(e/\gamma_i)$. The radius formula gives
+\[
+ 2^{k_i}=O(\gamma_i^{-2}L_i).
+\]
+Indeed, take the first power of two above $M\gamma_i^{-2}L_i$ for a
+sufficiently large universal constant $M$. Its index has
+$\log(k+2)=O(\log\log(e/\gamma_i)+\log(1+L_i))=O(L_i)$.
+The logarithm in \eqref{eq:sequential-radius} is then $O(L_i)$, so
+increasing $M$ makes $r_k\le\gamma_i/4$.
+On $\cG$, the procedure stops by stage $k_i$: the empirical mean is at
+least $\gamma_i-r_{k_i}>r_{k_i}$ from $1/2$ on the correct side.
+
+For an expectation bound, we must also control outcomes outside $\cG$.
+The radii decrease with $k$. For $k\ge k_i$, failure to stop by $n_k$
+requires an empirical deviation from $\overline\mu_i(n_k)$ of at least
+$\gamma_i/2$. Consequently,
+\[
+ \P(N_i>2^k)\le2e^{-2^k\gamma_i^2/2},\qquad k\ge k_i.
+\]
+Since $N_i$ takes dyadic values, its tail sum satisfies
+\[
+ \E[N_i]\le2^{k_i}
+       +2\sum_{k\ge k_i}2^ke^{-2^k\gamma_i^2/2}
+ \le2^{k_i}+\frac8{\gamma_i^2}.
+\]
+For the last inequality, bound each summand
+$2^ke^{-a2^k}$ by $2\int_{2^{k-1}}^{2^k}e^{-at}\,dt$, with
+$a=\gamma_i^2/2$. The finite expectation proves almost-sure termination.
+Summing with weights $c_i$ proves \eqref{eq:unknown-margin-cost};
+correctness on $\cG$ proves \eqref{eq:joint-confidence}.
+\end{proof}
+
+The stopping rule adapts the number of judgments to the observations.
+The expected-cost bound grows approximately as the inverse squared margin.
+In the writing example, a fixed proposed list
+could give rise to binary questions about whether each entry satisfies
+its requirements. The procedure allocates further judgments only to
+questions whose evidence is still insufficient. The guarantee relies on
+the assumed positive correctness margins: observed agreement does not
+by itself establish that the favored answer is correct.
+
+Compared with equal error allowances and known margins, the bound adds
+an iterated-logarithm term for adaptation. Some such overhead is unavoidable
+when correctness must hold for arbitrarily small unknown
+margins.\endnote{Cost of adapting to small margins. Fix $0<\delta<1/2$.
+For independent observations with law $\mathcal N(\Delta,1)$, let
+$N_\Delta$ be the sample count of a sequential procedure that terminates
+almost surely and determines the sign with error at most $\delta$ for
+every $\Delta\ne0$. A classical lower bound is
+\[
+ \limsup_{\Delta\to0}
+ \frac{\E[N_\Delta]}{\Delta^{-2}\log\log(\Delta^{-2})}\ge2-4\delta.
+\]
+The expectation is taken under the stated Gaussian law.
+Thresholding each observation at zero produces Bernoulli mean
+$\Phi(\Delta)$, where $\Phi$ is the standard normal distribution function.
+Since $|\Phi(\Delta)-1/2|\sim|\Delta|/\sqrt{2\pi}$, a uniformly reliable
+Bernoulli sign procedure would also solve this Gaussian problem.
+Hence an overhead of order $\log\log(1/\gamma)$ is necessary along
+arbitrarily small margins in the Bernoulli problem as well.
+The claim is a limsup statement, not that lower bound at each fixed margin.
+It does not establish a sharp many-question cost bound.}\label{en:unknown-margin-lower}
+The procedure uses equal allowances $\delta/m$ across questions, so
+\cref{prop:unknown-margins} does not establish the best finite-confidence
+allocation when costs and margins differ greatly. Under stationary
+Bernoulli judgments, sequential tests do attain a sharp leading cost as
+$\delta$ tends to zero with the instance fixed.\endnote{Optimal leading
+cost as confidence increases. Suppose the judgments are Bernoulli
+observations, independent across questions and repetitions, with fixed
+means $\mu_i\in(0,1)\setminus\{1/2\}$,
+and $b_i=\I\{\mu_i>1/2\}$. Write
+$d(p,q)=p\log(p/q)+(1-p)\log((1-p)/(1-q))$, extending the definition
+to $p=0,1$ by continuity. Every procedure that terminates almost surely
+and has probability at most $\delta$ of any incorrect answer for every
+such mean vector satisfies
+\[
+ \E[C]\ge d(1-\delta,\delta)\sum_i\frac{c_i}{d(\mu_i,1/2)}.
+\]
+Change only mean $i$ to the opposite side of $1/2$ and let the alternative
+approach the threshold. The sequential change-of-measure inequality gives
+$\E[N_i]d(\mu_i,1/2)\ge d(1-\delta,\delta)$; summing gives the cost bound.
+Sequential likelihood-ratio tests attain
+\[
+ \lim_{\delta\downarrow0}\frac{\E[C]}{\log(1/\delta)}
+ =\sum_i\frac{c_i}{d(\mu_i,1/2)}
+\]
+for every fixed instance, without knowing its means.
+For example, test each question after every sample and stop when
+$n\,d(\widehat\mu_i(n),1/2)>\log(2mn^2/\delta)$, returning the empirical
+side. A Chernoff bound and a union bound control erroneous crossings.
+For each fixed $\epsilon>0$ and sufficiently small $\delta$, not stopping
+after $n\ge(1+\epsilon)\log(1/\delta)/d(\mu_i,1/2)$ requires
+$|\widehat\mu_i(n)-\mu_i|\ge\eta_i(\epsilon)$ for some
+$\eta_i(\epsilon)>0$. Hoeffding's inequality gives an exponential tail;
+summing that tail and letting $\epsilon$ decrease to zero proves the
+matching upper bound on expected cost.
+This particular rule has a larger adaptation overhead near zero margins
+than \cref{prop:unknown-margins}.
+The limit holds with $m$, the means, and costs fixed; it is not an exact
+finite-confidence optimum.}\label{en:sequential-optimality}
+
+Both procedures concern a fixed collection of questions. Applying them
+to checks generated adaptively during search requires correctness and
+concentration assumptions conditional on the preceding history.
+Optimizing finite-confidence error allocation with unknown margins remains
+a further question here.
+
+Confidence allocation is one subproblem, included to illustrate how a
+runtime can improve efficiency under explicit assumptions about its
+components. Much larger gains may be possible by organizing search itself
+and interleaving generation with verification. A runtime can check partial
+work before extending it, reuse verified components, and use diagnosed
+failures to guide subsequent proposals. In the writing example, retaining
+valid entries while replacing failed ones avoids generating and checking
+an entirely new list. Passing checks on partial work does not guarantee
+a valid completion; acceptance still requires the complete verification
+contract. We leave the cost analysis of joint search and verification
+policies, including restart decisions, for future work.
+
+\Needspace{25\baselineskip}
+\section{Take-home messages}
+\label{sec:take-home}
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Bounded verification is a precise learning target.}
+The finite domain specifies the behavior required of the checking
+component. Obtaining that behavior at practical cost remains a learning
+problem.
+\item \textbf{The runtime enforces the connection to the task.}
+It checks source and answer bindings, coverage, inference structure, and
+assumption scope, and returns exactly the answer whose obligations passed.
+These duties let sound bounded judgments establish a long answer's
+correctness.
+\item \textbf{The format preserves first-order reasoning.}
+Every explicit derivation has a mechanical encoding with polynomial
+overhead. Together with first-order completeness, this gives accepted
+proofs for exactly the consequences of the supplied premises.
+\item \textbf{Length generalization follows from the runtime.}
+The number of steps and stored expressions can grow without increasing
+the size of the reliable local judgments. The desk list and the ledger
+show two different uses of this guarantee.
+\item \textbf{Total verification supports complete search.}
+Exhaustive search eventually finds a certificate whenever one exists,
+including certificates of terminating computations. Efficient search and
+its interaction with verification remain central algorithmic questions.
+\end{enumerate}
+
+\clearpage
+\printendnotes
+
+\section*{Bibliographical notes}
+
+The local-verification constructions combine standard logic and computation
+arguments. The runtime guarantee and the fictional writing and tax examples organize
+those arguments around the AI reliability question. The composition and
+enumeration arguments are elementary deductions from the stated assumptions.
+
+\citet{lamport2012} explains how explicit structure and named dependencies
+make proofs easier to inspect. Hierarchical presentation alone does not
+bound the information needed for a semantic judgment. The LCF architecture
+separates heuristic proof procedures from a small trusted inference kernel;
+\citet{paulsonlcf} describes the principle and its development. Here we
+add a model assumption about short semantic checks and use a mechanical
+checker where the proof language supports one.
+
+The long-rule example has a concrete connection to
+\citet{merigoux2021}. Catala represents statutory computations with explicit
+structure for definitions and exceptions. Its core compilation steps have
+been proved correct in F*. Those results concern compilation of the
+specified program; they do not prove that arbitrary natural-language law
+has been interpreted correctly. The source-dependency assumption in
+\hyperref[app:source-dependencies]{Appendix~\ref*{app:source-dependencies}}
+addresses that separate obligation.
+
+The truth-table certificate in \cref{prop:propositional} is elementary.
+\citet{tseitin1968} gives the subformula-naming construction underlying
+\hyperlink{enz.\getrefnumber{en:tseitin}}{Endnote~\ref*{en:tseitin}}
+and studies proof complexity.
+\citet[Theorem 4.6]{cookreckhow1979}, a refinement of a result of Statman,
+supplies the short-formula statement in
+\hyperlink{enz.\getrefnumber{en:short-formulas}}{Endnote~\ref*{en:short-formulas}}. Their
+$\ell(A)$ counts occurrences of atoms and nullary connectives, and their
+number-of-lines measure differs from the encoded string length of a
+proof. Those conventions are essential to interpreting the bound.
+
+\phantomsection\label{bn:deduction}
+\Citet[Chapters 3 and 8; Appendix 24]{avigad2017} present the classical
+natural-deduction rules used here, including quantifier conditions,
+assumption discharge, and equality. \Citet[Section 4.1.4]{megill2019}
+give a concrete textual proof language whose references and substitutions
+are checked mechanically. \Cref{thm:local-checker} packages these standard
+proof-checking operations into the lecture's bounded-query interface;
+the explicit encoding and its polynomial bound are a direct representation
+argument, not a claim about translating informal prose or compressed proofs.
+\Citet{henkin1949} gives a classical proof of first-order completeness.
+Combining completeness with the proof-preserving format yields
+part (ii) of \cref{thm:runtime}. Completeness of first-order consequence is distinct
+from completeness of an arithmetic theory for its intended model.
+
+The optional cost calculation uses the one-sided concentration inequality
+of \citet{hoeffding1963}. The allocation follows by convex optimization;
+its optimality is confined to the displayed relaxation.
+\Cref{prop:unknown-margins} is an elementary specialization of sequential
+confidence methods, derived here using Hoeffding's inequality and summable
+error allowances. \Citet{howard2021} develops time-uniform confidence
+sequences with sharper bounds; its Theorem 1 gives iterated-logarithm
+boundaries. In the stationary case, determining which means exceed $1/2$
+is a thresholding-bandit problem. \Citet{locatelli2016} studies that task
+primarily in the fixed-budget setting, whereas our runtime chooses its
+stopping time to meet a prescribed confidence.
+
+\Citet[Appendix A, Theorem 6]{jamieson2014} restates the Gaussian sign-testing
+lower bound of Farrell (1964) used in
+\hyperlink{enz.\getrefnumber{en:unknown-margin-lower}}{Endnote~\ref*{en:unknown-margin-lower}}.
+Thresholding Gaussian observations gives the Bernoulli consequence stated
+there. The cost lower bound in
+\hyperlink{enz.\getrefnumber{en:sequential-optimality}}{Endnote~\ref*{en:sequential-optimality}}
+specializes the sequential change-of-measure inequality of
+\citet[Lemma 1]{kaufmann2016}. \Citet[Section 4, Theorem 17]{kaufmannkoolen2021}
+develops asymptotically optimal sequential identification using
+likelihood-ratio stopping rules; the endnote also gives a direct test for
+our independent threshold questions. These asymptotic results do not
+establish optimal finite-confidence allocation of error allowances.
+
+Interleaving search with verification has a substantial literature.
+\Citet[Sections 2--4]{nieuwenhuis2006} develop a framework for
+propositional satisfiability and satisfiability modulo theories in which
+search alternates with propagation and consistency checks; learned clauses
+record reasons for failure and exclude further conflicting choices.
+In counterexample-guided inductive synthesis,
+\citet[Section 5.4]{solarlezama2006} alternate candidate-program synthesis
+with verification and add each returned counterexample to the constraints
+on later candidates. That verifier searches for a violating input or
+establishes its absence for programs with bounded inputs and bounded
+execution. This capability is stronger than merely checking a supplied
+certificate.
+
+For language-model proof search, \citet[Section 3]{xin2024} combine
+generation with Lean feedback and tree search: a failed proof attempt is
+truncated at its first error, and search can resume from an accepted
+sequence of proof steps. For a completed proof, the formal checker
+certifies the stated theorem; its connection to a natural-language request
+remains a separate obligation.
+For natural-language mathematical solutions, \citet[Sections 5--6]{snell2024}
+study search guided by learned scores for intermediate steps, together
+with sequential answer revision. Their empirical results show that useful
+search policies depend on the problem and computation budget, and that
+more aggressive search can exploit errors in the learned scores. Those
+scores guide search but do not supply the sound acceptance guarantee assumed
+in the main lecture. These works motivate studying search organization
+alongside the cost of individual checks.
+
+For the separate restart question, \citet{luby1993} studies universal schedules for Las Vegas
+algorithms, whose returned answers are correct. Extending scheduling to
+attempts that return rejected candidates requires an explicit account of
+those outcomes and their costs.
+
+\Needspace{12\baselineskip}
+\section*{Glossary}
+
+\begin{description}[style=nextline,leftmargin=1.5em,labelindent=0pt]
+\item[Correctness relation $\mathcal Q$]
+The set of pairs $(x,y)$ for which the answer string $y$ satisfies the
+task string $x$, including its supplied rules and data.
+\item[Certificate $p$]
+Finite evidence supplied with a candidate answer, including any intermediate
+statements, inference records, and local calculation records.
+\item[Bounded verifier $f:\Sigma^{\le b}\to\{0,1\}$]
+The model in checking mode. On every input passed to it, it returns the
+correct judgment $v(w)$ if $w\in W$ and $0$ otherwise. The set $W$ contains
+well-formed checking inputs, including all context needed for their judgments.
+\item[Sound acceptance]
+Every accepted answer satisfies the task. Proof-checking soundness means
+that accepted derivations justify their claimed conclusions.
+\item[Structured proof and rule schema]
+A proof records expressions, inference rules, references, and assumption
+scope. A rule schema is a fixed inference pattern with typed positions
+for expressions; the runtime matches the actual stored expressions.
+\item[Entailment and derivability]
+$\Gamma\models A$ means that $A$ holds in every interpretation satisfying
+$\Gamma$. The statement $\Gamma\vdash A$ means that a finite derivation
+exists in the specified calculus.
+\item[Runtime $R^f$ and proof checker $C^f$]
+The runtime checks the complete task, answer, and certificate record.
+Its proof checker verifies a derivation between fixed premises and a
+fixed target. Source and target validation connect that derivation to
+the user's request.
+\item[Length generalization through the runtime]
+One fixed collection of correct bounded judgments supports verification
+of inputs, outputs, and arguments of unbounded length, with trusted
+storage and mechanical operations.
+\item[Complete certificate search]
+A search that eventually checks every finite candidate pair unless an
+earlier candidate is accepted. With total sound verification, an answer
+is returned exactly when an accepted certificate exists.
+\item[Semantic dependency graph]
+A graph containing every input affecting a rule's meaning, including
+applicable definitions, exceptions, overrides, and scope.
+\item[Correctness margin $\gamma_i$]
+In the optional binary-judgment model, a positive lower bound on the excess
+of a judgment's correctness probability over $1/2$.
+\item[Sequential test]
+A procedure that decides when to stop sampling from the observations
+collected so far, with an error guarantee accounting for every inspection.
+\end{description}
+
+\Needspace{17\baselineskip}
+\section{Exercises}
+\label{sec:exercises}
+
+\exerciseinstructions
+\setcounter{courseexercise}{0}
+\Needspace{18\baselineskip}
+\input{../exercises/l17-distinct-instructions.tex}
+\Needspace{16\baselineskip}
+\input{../exercises/l17-deduction-interval.tex}
+\Needspace{14\baselineskip}
+\input{../exercises/l17-input-binding.tex}
+
+\appendix
+
+\section{Composing interpretations along a dependency graph}
+\label{app:source-dependencies}
+
+For the two rules in \cref{ex:tax-rules}, a compact Boolean representation
+makes the dependencies explicit. Write $R,L,S,B$ for residency, income below the limit, qualifying-student
+status, and receipt of benefit B. Write $H$ for standard qualification
+and $E$ for eligibility. The proposed representations are
+\begin{equation}
+ H\leftrightarrow(R\land L),\qquad
+ E\leftrightarrow((H\lor S)\land\neg B).
+ \label{eq:tax-rules}
+\end{equation}
+Each symbol denotes a Boolean condition about the same applicant. These
+letters are local notation for this example.
+
+
+The runtime stores the formulas in \eqref{eq:tax-rules} as premises and
+preserves the meaning of each proposition across its uses. In particular,
+the $H$ used by the second rule is the condition defined by the first.
+The dependency graph below records those references. The graph helps
+retrieve the required rule; the logical connective in each stored formula
+determines how its imported conditions affect the conclusion.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[>=Latex,every node/.style={font=\small},
+ cond/.style={draw=courseblue,rounded corners=2pt,minimum width=12mm,minimum height=8mm},
+ arr/.style={->,thick}]
+\node[cond] (R) at (0,1) {$R$};
+\node[cond] (L) at (0,-0.4) {$L$};
+\node[cond] (H) at (3,0.3) {$H$};
+\node[cond] (S) at (3,1.8) {$S$};
+\node[cond] (B) at (3,-1.2) {$B$};
+\node[cond] (E) at (6,0.3) {$E$};
+\draw[arr] (R)--(H); \draw[arr] (L)--(H);
+\draw[arr] (H)--(E); \draw[arr] (S)--(E); \draw[arr] (B)--(E);
+\end{tikzpicture}
+\caption{An arrow points from an imported condition to the rule using it.
+The edge from $B$ to $E$ records a disqualification; arrows by themselves
+have no positive or negative logical meaning.}
+\label{fig:tax-dependencies}
+\end{figure}
+
+
+A \emph{semantic dependency graph} records all inputs on which each rule's
+meaning depends. Its nodes contain source clauses and proposed local
+implementations. Its edges bind imported quantities to their definitions.
+This appendix makes precise the additional source-interpretation
+assumption in \cref{sec:examples}. Consider a finite directed acyclic graph,
+so the nodes can be ordered with every dependency preceding its use.
+
+
+For a precise statement, let node $u$ have value space $D_u$. A source
+node receives a specified external input. Each other node has an ordered
+list of parents $\operatorname{pa}(u)$, a meaning
+$g_u:\prod_{t\in\operatorname{pa}(u)}D_t\to D_u$, and a proposed
+implementation $h_u$ with the same domain and codomain. The function $g_u$
+denotes the meaning of the source clause with its declared imports; it
+need not be supplied to the runtime as executable code. The local
+interpretation obligation is
+\begin{equation}
+ \forall z\in\prod_{t\in\operatorname{pa}(u)}D_t,\qquad h_u(z)=g_u(z).
+ \label{eq:local-meaning}
+\end{equation}
+The judgment concerns equality for all typed imported values. We assume
+its source wording, interface meanings, and proposed implementation fit
+a trusted check, or have a separately justified local proof.
+
+\begin{proposition}[Composition of checked interpretations]
+\label{prop:interpretations}
+Suppose the graph contains every semantic dependency of its nodes,
+\eqref{eq:local-meaning} holds at every nonsource node, and source inputs
+and parent references are bound correctly. Then evaluation using the
+$h_u$ agrees at every node with evaluation using the $g_u$, for every
+external input in the declared domains.
+\end{proposition}
+\begin{proof}
+Order the nodes topologically. The values agree at source nodes because
+the external inputs are the same. Suppose the values agree at the parents
+of a node $u$, and let their common tuple be $z$. The implemented value
+is $h_u(z)$, while the value required by the source meaning is $g_u(z)$.
+Equation~\eqref{eq:local-meaning} makes the values equal. Induction covers
+all nodes.
+\end{proof}
+
+The proposition permits an arbitrarily large graph. The local semantic
+obligations can remain short even when the graph's complete evaluation
+cannot fit one call. For a particular applicant, the runtime can perform
+a second pass checking the supplied values at each needed node.
+
+The graph assumption is substantive. Suppose a later clause overrides the
+eligibility rule by excluding applicants under age eighteen. A representation
+that omits the override can translate the isolated wording of both rules
+in \cref{ex:tax-rules} correctly and still yield the wrong eligibility
+decision under the amended rule. The original eligibility clause need
+not cite the later exception. Consequently, a
+graph of outgoing textual references alone need not be a semantic
+dependency graph.
+
+A manageable input format can make imports, definitions, exceptions, and
+overrides explicit. The runtime can then check source coverage and
+reference bindings mechanically, leaving bounded interpretation
+obligations to the model. If the model proposes such a decomposition of
+unrestricted prose, its fidelity and completeness must themselves be
+justified. Long input is therefore compatible with the guarantee when
+the required semantic decomposition can be verified. Raw length alone
+does not decide whether verification is possible.
+
+\section{The structured proof format}
+\label{app:proof-format}
+
+This appendix proves the representation claim used in part (ii) of
+\cref{thm:runtime}. Fix a standard classical first-order natural-deduction
+calculus $\mathcal P$, including equality, using the rule presentation
+specified in the \hyperref[bn:deduction]{bibliographical notes}.
+Its finitely many rule schemata
+specify a bounded number of immediate premises, formula and term slots,
+and structural conditions. A \emph{rule schema} is a fixed inference
+pattern whose slots can be filled by expressions of the appropriate types.
+The full list of schemata, including the classical rule for proof by
+contradiction, is part of the chosen calculus. The rule in \eqref{eq:modus-pattern} illustrates the interface; it is not
+the whole calculus.
+
+
+Let $\mathcal F$ be the set of formulas of the fixed first-order language,
+and let $\mathcal S\subseteq\mathcal F$ be its sentences. The language has a
+fixed finite vocabulary of constants, functions, and predicates, each with
+its declared arity, and finite-string variable names. Terms and formulas
+are represented by complete syntax trees in a fixed textual grammar over
+$\Sigma$. The inputs to the proof checker are a finite
+$\Gamma\subseteq\mathcal S$, a target $A\in\mathcal S$, and a record
+$p\in\Sigma^*$.
+
+A \emph{structured proof} contains expression records giving formulas and
+terms; inference records giving conclusions, rule names, premise
+references, and concrete formula, term, and variable parameters; and
+nested blocks recording temporary assumptions and their discharge.
+References identify stored objects. All logical choices, including terms
+used to instantiate quantifiers, are supplied in the proof.
+
+For example, universal elimination has the pattern
+\[
+ \frac{\forall z\,B}{B[t/z]},
+\]
+where $z$ is a variable, $B\in\mathcal F$ is a formula, and $t$ is a term.
+The expression $B[t/z]$ replaces the free occurrences of $z$ by $t$.
+A term is \emph{free for $z$ in $B$} if this substitution does not cause a
+free variable of $t$ to become bound. Substituting $u$ for $z$ in
+$\forall u\,P(z,u)$ fails that condition. The runtime traverses the full
+expressions, retaining variable scope, to check the condition and the
+proposed result. Universal introduction also requires that the generalized
+variable not occur free in the undischarged assumptions on which the
+premise derivation depends. These are syntactic tests on explicit data.
+
+Write $\mathcal T_{\mathcal P}$ for the set of finite annotated proof trees
+in this calculus, including trees with invalid inferences. Such a tree $d$
+has nodes containing formulas, rule labels, instantiating terms and
+variables, and assumption-discharge information. A leaf is a declared
+assumption, a premise from $\Gamma$, or a zero-premise rule instance such
+as equality reflexivity $t=t$. These annotations specify the
+inferences already made; they are not requests to find an inference.
+Syntax, substitution, equality of expressions, and the variable and
+discharge conditions of this calculus can all be checked in polynomial
+time in the explicit record length.
+
+\begin{theorem}[Structured proofs with bounded verification]
+\label{thm:local-checker}
+For the fixed calculus $\mathcal P$ above, there are a textual proof format
+$\mathcal D\subseteq\Sigma^*$, a constant $b_{\mathcal P}\in\mathbb N$, a finite set
+$W_{\mathcal P}\subseteq\Sigma^{\le b_{\mathcal P}}$, and a Boolean verifier
+$v_{\mathcal P}:W_{\mathcal P}\to\{0,1\}$ with the following properties.
+There is a total runtime
+\[
+ C^{v_{\mathcal P}}:\operatorname{Fin}(\mathcal S)\times\mathcal S\times\Sigma^*
+       \longrightarrow\{0,1\},
+\]
+where $\operatorname{Fin}(\mathcal S)$ denotes the finite sets of sentences,
+using $v_{\mathcal P}$ only on $W_{\mathcal P}$ and performing the mechanical operations
+specified above. There is also a mechanical encoding
+$E:\mathcal T_{\mathcal P}\to\mathcal D$ such that:
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item For every supplied string $p$, acceptance implies
+\[
+ C^{v_{\mathcal P}}(\Gamma,A,p)=1\quad\Longrightarrow\quad\Gamma\vdash_{\mathcal P} A.
+\]
+\item Every explicit derivation $d$ of $A$ from $\Gamma$ is preserved:
+\begin{equation}
+ C^{v_{\mathcal P}}(\Gamma,A,E(d))=1.
+ \label{eq:proof-preservation}
+\end{equation}
+\item The encoding time, encoded length, and verification time of $E(d)$
+are polynomial in the total encoded length of $\Gamma,A,d$.
+Verification of an arbitrary supplied $p$ takes polynomial time in the
+total encoded length of $\Gamma,A,p$.
+\end{enumerate}
+The encoding records the same annotated tree, whether valid or invalid;
+it performs no proof search. All algorithmic operations use the fixed
+textual encodings of the objects in the displayed domains.
+\end{theorem}
+
+\begin{proof}
+Serialize a proof tree in an order placing each subderivation before the
+inference that uses it. Give its nodes numerical identifiers, retain each
+node's formula and rule annotations, and encode its assumption blocks and
+discharge references. Formula and term records use their ordinary finite
+syntax trees. This defines $E$. Keeping repeated expression occurrences
+separately suffices; compression and inference discovery are unnecessary.
+
+On a supplied record, the runtime first parses the fields and checks their
+types. It rejects missing fields, invalid expressions, unknown references,
+and references that would create a cycle or use an unavailable assumption.
+For each inference it retrieves the actual premise formulas and matches
+the entire concrete instance against the declared rule schema, using the
+supplied slot fillings. It computes all required substitution, variable,
+and discharge conditions from the stored expressions and blocks. A claimed
+condition bit supplied by the generator is not used as evidence.
+
+For assumption bookkeeping, each temporary assumption has an identifier
+$u$ and a formula $H_u\in\mathcal F$. At proof node $i$, the runtime computes
+the finite set $D_i$ of identifiers on which that derivation depends.
+An assumption leaf contributes its identifier; an input premise or a
+zero-premise logical rule contributes no temporary dependency. An inference
+unions its immediate subderivations' dependency sets and removes exactly
+the assumptions discharged by that rule, checking the specified subproofs
+and occurrences. Variable conditions use the formulas $H_u$ for these
+actual dependencies, together with the input premises. An assumption merely
+available in an enclosing block need not be a dependency. Thus the encoding
+preserves an independent subderivation even when it appears within a larger
+proof block.
+
+The runtime forms a request consisting of a canonical rule-pattern code
+and the structural-condition bits it has computed. If the finite set of
+rule codes is $\mathcal R$ and rule $r$ has $k_r\in\mathbb N_0$ condition bits, the
+request set satisfies
+\[
+ |W_{\mathcal P}|\le\sum_{r\in\mathcal R}2^{k_r}<\infty.
+\]
+Encoding these finite codes and bit strings gives a fixed maximum
+request length $b_{\mathcal P}$. Define $v_{\mathcal P}$ to accept exactly the licensed rule patterns with
+all their required conditions satisfied. Input-premise membership and
+the final match with $A$ are checked directly by the runtime. An assumption
+leaf is usable only within its recorded scope, and all assumptions remaining
+open at the final conclusion must belong to $\Gamma$.
+
+If the runtime accepts, each accepted inference is an actual rule instance
+of $\mathcal P$ applied to its recorded subderivations, with the required
+assumption discharges. Induction over the finite proof structure reconstructs
+a $\mathcal P$-derivation of $A$ from $\Gamma$. Conversely, serialization of
+an explicit valid derivation preserves every formula, rule instance, and
+scope condition, so all checks on $E(d)$ pass.
+
+Let $N$ be the total source length. There are at most $N$ proof nodes and
+expression symbols, apart from fixed encoding constants. Identifiers need
+$O(\log(N+2))$ symbols, so serialization has polynomial size and time.
+For arbitrary supplied records, each expression traversal and scope check
+uses only the finite stored data. Comparing every indicated pair or
+traversing each substitution separately still gives a polynomial bound:
+the number of records and expression occurrences is bounded by the input
+length, and the calculus has fixed rule schemata with polynomial structural
+tests. Therefore checking always terminates, including on rejected records.
+\end{proof}
+
+Any algorithm producing explicit $\mathcal P$-proofs can be followed by
+$E$, with polynomial overhead and no new mathematical argument. A generator
+writing the required records directly needs no separate conversion.
+The runtime never translates an informal proof into a formal derivation.
+The source-length bound counts the explicit formulas and rule parameters;
+it is not a bound relative to the length of an informal explanation.
+
+The complete task verifier uses disjoint tags for logical and task-specific
+requests. Let $W_{\mathrm{task}}\subseteq\Sigma^{\le b_{\mathrm{task}}}$
+be the designated bounded checks on task conditions and data, with fixed
+$b_{\mathrm{task}}\in\mathbb N$. Writing $0w$ and $1w$ for concatenation
+of a tag with a string $w$, define
+\[
+ W=\{0w:w\in W_{\mathcal P}\}\cup\{1w:w\in W_{\mathrm{task}}\},
+ \qquad b=1+\max\{b_{\mathcal P},b_{\mathrm{task}}\}.
+\]
+The correct judgment function satisfies $v(0w)=v_{\mathcal P}(w)$ for
+$w\in W_{\mathcal P}$ and gives the correct designated task judgment on
+$1w$ for $w\in W_{\mathrm{task}}$. The checking model $f$ returns these
+values on $W$ and returns $0$ on every queried bounded string outside $W$,
+as required by \eqref{eq:trusted-checker}. The internal procedure $C^f$ in
+the main text is $C^{v_{\mathcal P}}$ with every rule request prefixed by
+its tag and submitted to $f$. Its guarantees are unchanged because those
+requests belong to $W$ by construction. No general procedure for recognizing
+$W_{\mathrm{task}}$ is required of the runtime. For fully formal rules,
+$v_{\mathcal P}$ can be implemented in software. A learned checker satisfying
+\eqref{eq:trusted-checker} supports the same guarantees.
+The task judgments include the bounded sentence checks and plan check in
+\cref{ex:writing}; the runtime composes their results with the formal
+inferences.
+
+\section{Checking long additions and comparisons}
+\label{app:arithmetic}
+
+The ledger construction uses addition certificates even when the numerals
+exceed the checking budget. A certificate supplies the column carries;
+the runtime binds the digits to the actual numerals and checks every column.
+The following calculation justifies this procedure.
+
+\begin{proposition}[A local certificate for addition]
+\label{prop:digit-addition}
+Let $a,b,d\in\mathbb N_0$ and $\ell\ge1$ be an integer. Suppose
+$a,b,d<10^\ell$, and write their decimal digits, padded with leading zeros,
+as $a_j,b_j,d_j\in\{0,\ldots,9\}$ for $0\le j<\ell$, with index zero
+least significant. Then $a+b=d$ if and only if there are carry bits
+$c_0,\ldots,c_\ell\in\{0,1\}$ satisfying
+\begin{equation}
+ c_0=c_\ell=0,\qquad
+ a_j+b_j+c_j=d_j+10c_{j+1}\quad(0\le j<\ell).
+ \label{eq:digit-check}
+\end{equation}
+\end{proposition}
+\begin{proof}
+If the checks pass, multiply the column equalities by $10^j$ and sum.
+The intermediate carries cancel, giving
+\[
+ a+b+c_0=d+10^\ell c_\ell=d.
+\]
+Since $c_0=0$, the required equality follows. Conversely, ordinary column
+addition starts with $c_0=0$ and at each column divides
+$a_j+b_j+c_j\le19$ into its remainder modulo ten and its carry
+$c_{j+1}\in\{0,1\}$. If $a+b=d$, those remainders are the digits $d_j$,
+and $d<10^\ell$ makes the final carry zero.
+\end{proof}
+
+Each column check uses a fixed number of digits. The runtime checks their
+bindings to the actual numerals and covers every column. If the sum needs
+an additional digit, the supplied width must include that column. Thus
+arbitrarily long numerals admit the same bounded local checks.
+
+For example, the addition $7200+6850=14050$ has the record below. Digits
+are displayed from least to most significant.
+\begin{center}
+\begin{tabular}{rrrrrr}
+\toprule
+$j$ & $a_j$ & $b_j$ & $c_j$ & $d_j$ & $c_{j+1}$\\
+\midrule
+0 & 0 & 0 & 0 & 0 & 0\\
+1 & 0 & 5 & 0 & 5 & 0\\
+2 & 2 & 8 & 0 & 0 & 1\\
+3 & 7 & 6 & 1 & 4 & 1\\
+4 & 0 & 0 & 1 & 1 & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+The hundreds column is checked by $2+8+0=0+10\cdot1$.
+Comparison has an equally local certificate: pad two numerals to equal
+length, identify their most significant differing digit, check equality
+of every more significant digit, and compare the identified digits.
+The runtime verifies coverage and position. For $19000<20000$, the most
+significant digits already differ.
+
+\section{A truth-table certificate for propositional sufficiency}
+\label{app:truth-tables}
+
+A propositional formula uses Boolean variables and connectives, without
+quantifiers over objects. For the tax example, let $\Gamma$ contain the
+two equivalences in \eqref{eq:tax-rules}, let $C=R\land L\land\neg B$,
+and take the conclusion to be $E$. Testing sufficiency by exhaustive
+evaluation is a complete alternative to the short derivation in the main
+text.
+
+For any finite propositional rule set $\Gamma$, condition $C$, and conclusion
+$A$, sufficiency is equivalent to the absence of a counterexample:
+\begin{equation}
+ \Gamma\models(C\Rightarrow A)
+ \quad\Longleftrightarrow\quad
+ F=\left(\bigwedge\Gamma\right)\land C\land\neg A
+ \text{ is unsatisfiable}.
+ \label{eq:unsatisfiability}
+\end{equation}
+A propositional formula is \emph{unsatisfiable} if it evaluates to false
+under every assignment to its variables. The empty conjunction, when
+$\Gamma$ is empty, has value true.
+
+Enumerating all assignments supplies an elementary certificate for
+\eqref{eq:unsatisfiability}. For each assignment, the generator records
+values at every connective in the formula's syntax tree. The runtime
+checks the variables against that assignment, supplies the correctly bound
+child values to each gate check, and requires the root value to be zero.
+The checker sees a connective and at most three Boolean values, for example
+``Does $1\land0=0$?'' It never needs the complete formula in a single call.
+
+\Needspace{17\baselineskip}
+\begin{example}[One row of an eligibility certificate]
+\label{ex:truth-row}
+Take $(R,L,S,B,H,E)=(1,1,0,0,1,1)$. Evaluate the counterexample formula
+from \eqref{eq:unsatisfiability} with $A=E$ by the following small operations.
+The letters on the left name intermediate values, not additional free
+variables.
+\begin{center}
+\begin{tabular}{ll@{\qquad}ll}
+\toprule
+Operation & Value & Operation & Value\\
+\midrule
+$a=R\land L$ & 1 & $b=(H\leftrightarrow a)$ & 1\\
+$c=H\lor S$ & 1 & $d=\neg B$ & 1\\
+$e=c\land d$ & 1 & $f=(E\leftrightarrow e)$ & 1\\
+$g=b\land f$ & 1 & $h=a\land d$ & 1\\
+$j=\neg E$ & 0 & $k=g\land h$ & 1\\
+$F=k\land j$ & 0 & &\\
+\bottomrule
+\end{tabular}
+\end{center}
+The table reuses $a$ to express $C$ as $h$. Such sharing is safe because
+the runtime retains the same value at both uses. A certificate must cover
+all $2^6$ assignments to the original variables, including assignments
+that violate $\Gamma$; those assignments also make $F$ false.
+\end{example}
+
+\begin{proposition}[Complete local certification of propositional sufficiency]
+\label{prop:propositional}
+For finite propositional $\Gamma,C,A$, there exists an accepted truth-table
+certificate if and only if $\Gamma\models(C\Rightarrow A)$. If the
+counterexample formula has $k$ variables and $s$ connectives, verification
+uses at most $s2^k$ gate checks and $2^k$ root tests, together with
+mechanical assignment, syntax, and coverage checks. Each gate check has
+size bounded independently of $k$ and $s$.
+\end{proposition}
+\begin{proof}
+For one assignment, the input values are fixed by the runtime. Induction
+through the formula makes every correctly checked intermediate value equal
+to its actual truth value. An accepted root test therefore proves that
+$F$ is false for that assignment. Complete coverage proves the right side
+of \eqref{eq:unsatisfiability}, and hence sufficiency.
+
+Conversely, if sufficiency holds, $F$ is false on every assignment. Write
+the actual intermediate truth values for each assignment. Every local
+check and root test passes. There are $2^k$ assignments and $s$ connective
+occurrences per assignment, giving the stated count.
+\end{proof}
+
+The construction has no efficiency advantage over exhaustive evaluation;
+the runtime could perform the Boolean operations directly. Its role is
+to establish that every valid propositional checking plan admits a
+certificate assembled from bounded local checks. The two global duties
+are consistent reuse of data and complete coverage. The model does not
+have to judge the whole implication at once.
+
+
+\Needspace{10\baselineskip}
+\setlength{\bibsep}{3pt}
+\begin{thebibliography}{99}
+
+\bibitem[Avigad et~al.(2017)]{avigad2017}
+Jeremy Avigad, Robert Y. Lewis, and Floris van Doorn.
+\newblock \emph{Logic and Proof}, 2017.
+\newblock Chapters 3 and 8 and Appendix 24.
+\newblock \url{https://avigad.github.io/logic_and_proof/}.
+
+\bibitem[Cook and Reckhow(1979)]{cookreckhow1979}
+Stephen A. Cook and Robert A. Reckhow.
+\newblock The relative efficiency of propositional proof systems.
+\newblock \emph{Journal of Symbolic Logic}, 44(1):36--50, 1979.
+\newblock \url{https://www.cs.toronto.edu/~sacook/homepage/cook_reckhow.pdf}.
+
+\bibitem[Henkin(1949)]{henkin1949}
+Leon Henkin.
+\newblock The completeness of the first-order functional calculus.
+\newblock \emph{Journal of Symbolic Logic}, 14(3):159--166, 1949.
+\newblock \url{https://doi.org/10.2307/2267044}.
+
+\bibitem[Hoeffding(1963)]{hoeffding1963}
+Wassily Hoeffding.
+\newblock Probability inequalities for sums of bounded random variables.
+\newblock \emph{Journal of the American Statistical Association},
+58(301):13--30, 1963.
+\newblock \url{https://doi.org/10.1080/01621459.1963.10500830}.
+
+\bibitem[Howard et~al.(2021)]{howard2021}
+Steven R. Howard, Aaditya Ramdas, Jon McAuliffe, and Jasjeet Sekhon.
+\newblock Time-uniform, nonparametric, nonasymptotic confidence sequences.
+\newblock \emph{The Annals of Statistics}, 49(2):1055--1080, 2021.
+\newblock \url{https://arxiv.org/abs/1810.08240}.
+
+\bibitem[Jamieson et~al.(2014)]{jamieson2014}
+Kevin Jamieson, Matthew Malloy, Robert Nowak, and S\'ebastien Bubeck.
+\newblock lil' UCB: An optimal exploration algorithm for multi-armed bandits.
+\newblock In \emph{Proceedings of the 27th Conference on Learning Theory},
+volume 35 of \emph{Proceedings of Machine Learning Research},
+pages 423--439, 2014.
+\newblock \url{https://proceedings.mlr.press/v35/jamieson14.html}.
+
+\bibitem[Kaufmann et~al.(2016)]{kaufmann2016}
+Emilie Kaufmann, Olivier Capp\'e, and Aur\'elien Garivier.
+\newblock On the complexity of best-arm identification in multi-armed bandit models.
+\newblock \emph{Journal of Machine Learning Research}, 17(1):1--42, 2016.
+\newblock \url{https://www.jmlr.org/papers/v17/kaufman16a.html}.
+
+\bibitem[Kaufmann and Koolen(2021)]{kaufmannkoolen2021}
+Emilie Kaufmann and Wouter M. Koolen.
+\newblock Mixture martingales revisited with applications to sequential tests
+and confidence intervals.
+\newblock \emph{Journal of Machine Learning Research}, 22(246):1--44, 2021.
+\newblock \url{https://www.jmlr.org/papers/v22/18-798.html}.
+
+\bibitem[Lamport(2012)]{lamport2012}
+Leslie Lamport.
+\newblock How to write a 21st century proof.
+\newblock \emph{Journal of Fixed Point Theory and Applications}, 11:43--63, 2012.
+\newblock \url{https://lamport.org/pubs/proof.pdf}.
+
+\bibitem[Locatelli et~al.(2016)]{locatelli2016}
+Andrea Locatelli, Maurilio Gutzeit, and Alexandra Carpentier.
+\newblock An optimal algorithm for the thresholding bandit problem.
+\newblock In \emph{Proceedings of the 33rd International Conference on
+Machine Learning}, volume 48 of \emph{Proceedings of Machine Learning
+Research}, pages 1690--1698, 2016.
+\newblock \url{https://proceedings.mlr.press/v48/locatelli16.html}.
+
+\bibitem[Luby et~al.(1993)]{luby1993}
+Michael Luby, Alistair Sinclair, and David Zuckerman.
+\newblock Optimal speedup of Las Vegas algorithms.
+\newblock \emph{Information Processing Letters}, 47(4):173--180, 1993.
+\newblock \url{https://www.cs.utexas.edu/~diz/pubs/speedup.pdf}.
+
+\bibitem[Merigoux et~al.(2021)]{merigoux2021}
+Denis Merigoux, Nicolas Chataing, and Jonathan Protzenko.
+\newblock Catala: A programming language for the law.
+\newblock \emph{Proceedings of the ACM on Programming Languages},
+5(ICFP), Article 77, 2021.
+\newblock \url{https://arxiv.org/abs/2103.03198}.
+
+\bibitem[Megill and Wheeler(2019)]{megill2019}
+Norman D. Megill and David A. Wheeler.
+\newblock \emph{Metamath: A Computer Language for Mathematical Proofs}.
+\newblock Lulu Press, 2019.
+\newblock \url{https://us.metamath.org/downloads/metamath.pdf}.
+
+\bibitem[Nieuwenhuis et~al.(2006)]{nieuwenhuis2006}
+Robert Nieuwenhuis, Albert Oliveras, and Cesare Tinelli.
+\newblock Solving SAT and SAT modulo theories: From an abstract
+Davis--Putnam--Logemann--Loveland procedure to DPLL(T).
+\newblock \emph{Journal of the ACM}, 53(6):937--977, 2006.
+\newblock \url{https://homepage.divms.uiowa.edu/~tinelli/papers/NieOT-JACM-06.pdf}.
+
+\bibitem[Paulson(n.d.)]{paulsonlcf}
+Lawrence C. Paulson.
+\newblock Publications on LCF and HOL.
+\newblock University of Cambridge.
+\newblock \url{https://www.cl.cam.ac.uk/~lp15/papers/hol.html}.
+
+\Needspace{5\baselineskip}
+\bibitem[Snell et~al.(2024)]{snell2024}
+Charlie Snell, Jaehoon Lee, Kelvin Xu, and Aviral Kumar.
+\newblock Scaling LLM test-time compute optimally can be more effective
+than scaling model parameters.
+\newblock arXiv:2408.03314, 2024.
+\newblock \url{https://arxiv.org/abs/2408.03314}.
+
+\bibitem[Solar-Lezama et~al.(2006)]{solarlezama2006}
+Armando Solar-Lezama, Liviu Tancau, Rastislav Bodik, Vijay Saraswat,
+and Sanjit Seshia.
+\newblock Combinatorial sketching for finite programs.
+\newblock In \emph{Proceedings of the 12th International Conference on
+Architectural Support for Programming Languages and Operating Systems}, 2006.
+\newblock \url{https://people.eecs.berkeley.edu/~sseshia/pubdir/asplos06-final.pdf}.
+
+\bibitem[Tseitin(1968)]{tseitin1968}
+G. S. Tseitin.
+\newblock On the complexity of derivation in propositional calculus.
+\newblock \emph{Studies in Constructive Mathematics and Mathematical Logic},
+Part II, 1968. English translation in \emph{Automation of Reasoning},
+Volume 2, pages 466--483, Springer, 1983.
+\newblock \url{https://yurichev.com/mirrors/SAT/Tseitin/Tseitin1968_en.pdf}.
+
+\bibitem[Xin et~al.(2024)]{xin2024}
+Huajian Xin et~al.
+\newblock DeepSeek-Prover-V1.5: Harnessing proof assistant feedback for
+reinforcement learning and Monte-Carlo tree search.
+\newblock arXiv:2408.08152, 2024.
+\newblock \url{https://arxiv.org/abs/2408.08152}.
+
+\end{thebibliography}
+\end{document}
