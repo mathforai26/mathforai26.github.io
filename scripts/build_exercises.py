@@ -10,10 +10,19 @@ import re
 import shutil
 import subprocess
 import sys
+from build_lecture_notes import REVISION
 
 ROOT = Path(__file__).resolve().parents[1]
 BANK = ROOT / 'documents/exercises'
 PRIVATE = ROOT / 'instructor-materials/exercises'
+
+
+def source_snapshot(path):
+    if not path.exists():
+        return None
+    content = path.read_bytes()
+    # Refreshing a lecture's generated footer is not a concurrent content edit.
+    return REVISION.sub(b'', content) if path.parent == ROOT / 'documents/scribes' else content
 
 
 def reference_lectures(entries):
@@ -37,11 +46,13 @@ def tex(text):
                     '~': r'\textasciitilde{}', '^': r'\textasciicircum{}'}.get(c, c) for c in text)
 
 
-def build(folder, entries, title, revision, instructions, solutions, book=False):
+def build(folder, entries, title, revision, instructions, solutions, book=False,
+          bundled_lectures=None):
     folder.mkdir(parents=True, exist_ok=True)
     for name in ('course-exercises.sty', 'reader-preamble.tex'):
         shutil.copy2(BANK / name, folder / name)
-    lectures = available_reference_lectures(entries)
+    lectures = (available_reference_lectures(entries) if bundled_lectures is None
+                else bundled_lectures)
     local_labels=set()
     for e in entries:
         local_labels.update(re.findall(r'\\label(?:\[[^]]*\])?\{([^}]+)\}', (BANK/e['file']).read_text()))
@@ -73,6 +84,7 @@ def build(folder, entries, title, revision, instructions, solutions, book=False)
         stem = lecture_stem(n)
         lines.append(r'\externaldocument{'+stem+'}['+stem+'.pdf]')
     if not book:
+        lines.append(r'\usepackage{needspace}')
         lines.append(r'\renewcommand{\thetheorem}{\arabic{theorem}}')
     if not solutions:
         lines += [r'\newcommand{\studentname}{YOUR NAME}', r'\newcommand{\studentccid}{YOUR CCID}']
@@ -89,6 +101,9 @@ def build(folder, entries, title, revision, instructions, solutions, book=False)
             current = e['lecture']
             current_group = None
             lines += [r'\section{Lecture '+str(current)+'}',r'\setcounter{courseexercise}{0}']
+        if not book:
+            # Keep the group, points, and exercise opening on the same page.
+            lines.append(r'\Needspace{10\baselineskip}')
         group=e.get('group')
         if group != current_group:
             current_group=group
@@ -148,6 +163,13 @@ def main():
         config=json.loads(args.homework.read_text())
         lookup={e['id']:e for e in catalog}
         entries=[dict(lookup[e['id']],**{k:v for k,v in e.items() if k!='id'}) for e in config['exercises']]
+        bundled_lectures=config.get('bundled_lectures')
+        if bundled_lectures is not None and (
+                not isinstance(bundled_lectures,list)
+                or any(type(n) is not int or n not in available_reference_lectures(entries)
+                       for n in bundled_lectures)
+                or len(set(bundled_lectures)) != len(bundled_lectures)):
+            parser.error('bundled_lectures must list distinct available reference lecture numbers')
         if len({e['id'] for e in entries})!=len(entries): parser.error('An exercise must not appear twice')
         for e in entries:
             points=e.get('points',{})
@@ -171,7 +193,7 @@ def main():
             *[PRIVATE/'solutions'/dependency for e in entries
               for dependency in e.get('solution_dependencies',[])]]
     if args.homework: inputs.append(args.homework)
-    before={p:p.read_bytes() if p.exists() else None for p in inputs}
+    before={p:source_snapshot(p) for p in inputs}
     # Refresh labels and reference PDFs from the same current sources.
     lectures=[f'documents/scribes/{lecture_stem(n)}.tex'
               for n in available_reference_lectures(entries)]
@@ -184,7 +206,8 @@ def main():
         stage=Path(directory)
         if args.homework:
             for mode in ('solutions','student'):
-                build(stage/mode,entries,config['title'],config['revision'],config['instructions'],mode=='solutions')
+                build(stage/mode,entries,config['title'],config['revision'],config['instructions'],mode=='solutions',
+                      bundled_lectures=bundled_lectures)
             shutil.copy2(args.homework,stage/'homework.json')
         else:
             build(stage,entries,'Instructor exercise book','WORKING DRAFT',
@@ -194,7 +217,7 @@ def main():
         hashes={str(p.relative_to(stage)):hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in stage.rglob('*') if p.is_file() and p.suffix in ('.tex','.sty','.pdf','.json')}
         (stage/'manifest.json').write_text(json.dumps(hashes,indent=2)+'\n')
-        if any((p.read_bytes() if p.exists() else None)!=content for p,content in before.items()):
+        if any(source_snapshot(p)!=content for p,content in before.items()):
             raise RuntimeError('Inputs changed during the build; rerun to obtain a consistent bundle')
         if args.release and target.exists():
             raise RuntimeError('Release already exists; it will not be overwritten')

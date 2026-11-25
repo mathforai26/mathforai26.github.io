@@ -41,18 +41,25 @@
     ]
   },
   {
+    "id": "l1-stable-softmax",
+    "lecture": 1,
+    "number": 5,
+    "file": "l1-stable-softmax.tex",
+    "group": "Numerically stable softmax"
+  },
+  {
     "id": "l1-greedy-decoding",
     "lecture": 1,
     "reference_lectures": [
       2
     ],
-    "number": 5,
+    "number": 6,
     "file": "l1-greedy-decoding.tex"
   },
   {
     "id": "l1-bounded-attention",
     "lecture": 1,
-    "number": 6,
+    "number": 7,
     "file": "l1-bounded-attention.tex"
   },
   {
@@ -1330,80 +1337,331 @@
     "group": "Integral representations and density"
   },
   {
-    "id": "l15-density-versus-rate",
+    "id": "l15-relu-spline-variation",
     "lecture": 15,
     "number": 2,
+    "file": "l15-relu-spline-variation.tex",
+    "group": "Integral representations and density"
+  },
+  {
+    "id": "l15-density-versus-rate",
+    "lecture": 15,
+    "number": 3,
     "file": "l15-density-versus-rate.tex",
     "group": "Integral representations and density"
   },
   {
     "id": "l15-holder-bias-variance",
     "lecture": 15,
-    "number": 3,
+    "number": 4,
     "file": "l15-holder-bias-variance.tex",
     "group": "Integral representations and density"
   },
   {
     "id": "l15-barron-linear-comparison",
     "lecture": 15,
-    "number": 4,
+    "number": 5,
     "file": "l15-barron-linear-comparison.tex",
     "group": "Adaptive atoms and fixed features"
   },
   {
     "id": "l15-fixed-feature-strictness",
     "lecture": 15,
-    "number": 5,
+    "number": 6,
     "file": "l15-fixed-feature-strictness.tex",
     "group": "Adaptive atoms and fixed features"
   },
   {
     "id": "l15-agop-subspace",
     "lecture": 15,
-    "number": 6,
+    "number": 7,
     "file": "l15-agop-subspace.tex",
     "group": "Recovering low-dimensional structure"
   },
   {
     "id": "l15-wavelet-truncation",
     "lecture": 15,
-    "number": 7,
+    "number": 8,
     "file": "l15-wavelet-truncation.tex",
     "group": "Appendix-based extensions"
   },
   {
     "id": "l15-approximate-greedy",
     "lecture": 15,
-    "number": 8,
+    "number": 9,
     "file": "l15-approximate-greedy.tex",
     "group": "Appendix-based extensions"
   },
   {
     "id": "l15-noisy-finite-differences",
     "lecture": 15,
-    "number": 9,
+    "number": 10,
     "file": "l15-noisy-finite-differences.tex",
     "group": "Appendix-based extensions"
   },
   {
     "id": "l15-subspace-contraction",
     "lecture": 15,
-    "number": 10,
+    "number": 11,
     "file": "l15-subspace-contraction.tex",
     "group": "Appendix-based extensions"
   },
   {
     "id": "l15-bach-rate-balance",
     "lecture": 15,
-    "number": 11,
+    "number": 12,
     "file": "l15-bach-rate-balance.tex",
     "group": "Further results from the literature"
   },
   {
     "id": "l15-yang-entropy",
     "lecture": 15,
-    "number": 12,
+    "number": 13,
     "file": "l15-yang-entropy.tex",
     "group": "Further results from the literature"
+  },
+  {
+    "id": "l16-autoregressive-representation",
+    "lecture": 16,
+    "number": 1,
+    "file": "l16-autoregressive-representation.tex",
+    "group": "Autoregressive representation"
+  },
+  {
+    "id": "l17-distinct-instructions",
+    "lecture": 17,
+    "number": 1,
+    "file": "l17-distinct-instructions.tex"
+  },
+  {
+    "id": "l17-deduction-interval",
+    "lecture": 17,
+    "number": 2,
+    "file": "l17-deduction-interval.tex"
+  },
+  {
+    "id": "l17-input-binding",
+    "lecture": 17,
+    "number": 3,
+    "file": "l17-input-binding.tex"
+  },
+  {
+    "id": "l18-stochastic-scoring",
+    "lecture": 18,
+    "number": 1,
+    "file": "l18-stochastic-scoring.tex"
+  },
+  {
+    "id": "l18-likelihood-support",
+    "lecture": 18,
+    "number": 2,
+    "file": "l18-likelihood-support.tex"
+  },
+  {
+    "id": "l18-imperfect-teacher",
+    "lecture": 18,
+    "number": 3,
+    "file": "l18-imperfect-teacher.tex"
+  },
+  {
+    "id": "l18-information-budget",
+    "lecture": 18,
+    "number": 4,
+    "file": "l18-information-budget.tex"
+  },
+  {
+    "id": "l18-hidden-progress",
+    "lecture": 18,
+    "number": 5,
+    "file": "l18-hidden-progress.tex"
+  },
+  {
+    "id": "l19-gumbel-comparisons",
+    "lecture": 19,
+    "file": "l19-gumbel-comparisons.tex",
+    "number": 1
+  },
+  {
+    "id": "l19-general-link",
+    "lecture": 19,
+    "file": "l19-general-link.tex",
+    "number": 2
+  },
+  {
+    "id": "l19-three-response-comparisons",
+    "lecture": 19,
+    "file": "l19-three-response-comparisons.tex",
+    "number": 3
+  },
+  {
+    "id": "l19-design-reversal",
+    "lecture": 19,
+    "file": "l19-design-reversal.tex",
+    "number": 4
+  },
+  {
+    "id": "l19-pooled-evaluators",
+    "lecture": 19,
+    "number": 5,
+    "file": "l19-pooled-evaluators.tex"
+  },
+  {
+    "id": "l19-random-utility-cycles",
+    "lecture": 19,
+    "file": "l19-random-utility-cycles.tex",
+    "number": 6
+  },
+  {
+    "id": "l19-dpo-algebra",
+    "lecture": 19,
+    "file": "l19-dpo-algebra.tex",
+    "number": 7
+  },
+  {
+    "id": "l19-restricted-policies",
+    "lecture": 19,
+    "file": "l19-restricted-policies.tex",
+    "number": 8
+  },
+  {
+    "id": "l19-unobserved-responses",
+    "lecture": 19,
+    "file": "l19-unobserved-responses.tex",
+    "number": 9
+  },
+  {
+    "id": "l19-rare-comparisons",
+    "lecture": 19,
+    "file": "l19-rare-comparisons.tex",
+    "number": 10
+  },
+  {
+    "id": "l19-unanimous-comparisons",
+    "lecture": 19,
+    "number": 11,
+    "file": "l19-unanimous-comparisons.tex"
+  },
+  {
+    "id": "l20-unbiased-estimators",
+    "lecture": 20,
+    "number": 1,
+    "file": "l20-unbiased-estimators.tex"
+  },
+  {
+    "id": "l20-sublinear-regret",
+    "lecture": 20,
+    "number": 2,
+    "file": "l20-sublinear-regret.tex"
+  },
+  {
+    "id": "l20-binary-update",
+    "lecture": 20,
+    "number": 3,
+    "file": "l20-binary-update.tex"
+  },
+  {
+    "id": "l20-first-success",
+    "lecture": 20,
+    "number": 4,
+    "file": "l20-first-success.tex"
+  },
+  {
+    "id": "l20-binary-baseline",
+    "lecture": 20,
+    "number": 5,
+    "file": "l20-binary-baseline.tex"
+  },
+  {
+    "id": "l20-successful-fitting",
+    "lecture": 20,
+    "number": 6,
+    "file": "l20-successful-fitting.tex"
+  },
+  {
+    "id": "l20-missing-contexts",
+    "lecture": 20,
+    "number": 7,
+    "file": "l20-missing-contexts.tex"
+  },
+  {
+    "id": "l20-variance-baseline",
+    "lecture": 20,
+    "number": 8,
+    "file": "l20-variance-baseline.tex"
+  },
+  {
+    "id": "l20-standardization",
+    "lecture": 20,
+    "number": 9,
+    "file": "l20-standardization.tex"
+  },
+  {
+    "id": "l20-offpolicy-context",
+    "lecture": 20,
+    "number": 10,
+    "file": "l20-offpolicy-context.tex"
+  },
+  {
+    "id": "l20-offline-error",
+    "lecture": 20,
+    "number": 11,
+    "file": "l20-offline-error.tex"
+  },
+  {
+    "id": "l20-worst-context",
+    "lecture": 20,
+    "file": "l20-worst-context.tex",
+    "number": 12
+  },
+  {
+    "id": "l20-capped-pg",
+    "lecture": 20,
+    "file": "l20-capped-pg.tex",
+    "number": 13
+  },
+  {
+    "id": "l21-compatible-relu",
+    "lecture": 21,
+    "number": 1,
+    "file": "l21-compatible-relu.tex"
+  },
+  {
+    "id": "l21-noisy-mean",
+    "lecture": 21,
+    "number": 2,
+    "file": "l21-noisy-mean.tex"
+  },
+  {
+    "id": "l21-probability-floor",
+    "lecture": 21,
+    "number": 3,
+    "file": "l21-probability-floor.tex"
+  },
+  {
+    "id": "l22-reverse-kl-exactness",
+    "lecture": 22,
+    "number": 1,
+    "file": "l22-reverse-kl-exactness.tex",
+    "reference_lectures": [4]
+  },
+  {
+    "id": "l22-gradient-symmetry",
+    "lecture": 22,
+    "number": 2,
+    "file": "l22-gradient-symmetry.tex",
+    "reference_lectures": [10]
+  },
+  {
+    "id": "l22-comparison-symmetry",
+    "lecture": 22,
+    "number": 3,
+    "file": "l22-comparison-symmetry.tex"
+  },
+  {
+    "id": "l22-max-margin-teaching",
+    "lecture": 22,
+    "number": 4,
+    "file": "l22-max-margin-teaching.tex",
+    "reference_lectures": [10]
   }
 ]

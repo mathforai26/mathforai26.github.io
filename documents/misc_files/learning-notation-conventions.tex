@@ -1,0 +1,167 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,array}
+\usepackage{enumitem}
+\usepackage{xcolor,microtype}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\newcommand{\E}{\mathbb E}
+\renewcommand{\P}{\mathbb P}
+\newcommand{\R}{\mathbb R}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\hypersetup{pdftitle={CMPUT 654 learning notation conventions},pdfauthor={Csaba Szepesvari}}
+\begin{document}
+\begin{center}
+{\large CMPUT 654: Mathematical Foundations of Modern AI Systems}\\[0.6em]
+{\Large\bfseries Learning notation conventions}\\[0.5em]
+Course reference for lecture notes, exercises, and solutions\\
+Last revised: November 7, 2026
+\end{center}
+
+\section{Loss, population risk, and empirical risk}
+
+Use \(\ell\) for loss on one observation, \(L\) for its population average,
+and \(L_n\) for its empirical average on \(n\) observations. We use the
+standard terms \emph{population risk}, \emph{empirical risk}, and
+\emph{empirical risk minimization} (ERM). Population risk is expected loss;
+empirical risk is average loss on the observed sample. These terms do not
+require the letter \(R\).
+
+Let \(Z\) have law \(P\), and let \(Z_1,\ldots,Z_n\), with \(n\ge1\), be
+observations from that law. For a predictor \(f\) and observation \(z\),
+write \(\ell(f,z)\ge0\) for the loss and define
+\[
+ L(f)=\E[\ell(f,Z)],\qquad
+ L_n(f)=\frac1n\sum_{i=1}^n\ell(f,Z_i).
+\]
+The formula for \(L_n\) also applies to dependent observations; independence
+must be stated when a result requires it. In supervised prediction,
+\(z=(x,y)\), and the usual shorthand is
+\(\ell(f,z)=\ell(f(x),y)\). An observation may instead be a whole sequence
+or trajectory.
+
+For a class \(\mathcal F\), an empirical risk minimizer satisfies
+\[
+ f_n\in\operatorname*{arg\,min}_{f\in\mathcal F}L_n(f).
+\]
+Thus ERM minimizes empirical average loss. The terms \emph{population loss}
+and \emph{empirical loss} are also acceptable. State the loss and the
+averaging unit when they affect the claim.
+
+\section{Parameters and learned predictors}
+
+Parameterizing the predictor does not change the loss convention. For a
+family \((f_\theta)\), the abbreviations
+\[
+ \ell(\theta,z):=\ell(f_\theta,z),\qquad
+ L(\theta):=L(f_\theta),\qquad
+ L_n(\theta):=L_n(f_\theta)
+\]
+retain the distinction between one-observation loss and its averages. If an
+observation is fixed, \(\ell(\theta)\) may abbreviate its loss after that
+observation has been specified.
+
+For a learned predictor \(f_n\), \(L(f_n)\) is its population risk and
+\(L_n(f_n)\) its training risk. Both are random through the training
+experiment. The quantity \(\E[L(f_n)]\) additionally averages over the
+training data and any learner randomness. For example, if \(Z\) is
+independent of the training data and private seed \(W\), and \(f_n\) is
+determined by \((Z_1,\ldots,Z_n,W)\), then
+\[
+ L(f_n)=\E[\ell(f_n,Z)\mid Z_1,\ldots,Z_n,W].
+\]
+Specify the random experiment using the
+\href{probability-notation-conventions.pdf}{probability notation conventions}.
+
+An empirical average needs no hat: use \(L_n\). A learned object may be
+written \(f_n\), \(\theta_n\), or another locally defined symbol. Existing
+hats that distinguish learned objects from fixed candidates may remain;
+there is no requirement to mark every random quantity with a hat.
+
+\section{Dependencies and multiple tasks}
+
+State fixed laws, samples, targets, and loss functions in the setup and
+suppress their names in routine formulas. Show a dependency when the
+argument compares or varies it. For example, a distribution-shift argument
+may use \(L_P\) and \(L_Q\), defined under the two laws. When two datasets
+of equal size must be compared, an explicit argument such as \(L_n(f;s)\)
+can identify the dataset. The default pair is \(L,L_n\).
+
+For task \(t\), use \(L_t\) for population risk and \(L_{t,n}\) for the
+empirical risk from \(n\) examples of that task. Let \(h\) be a shared
+representation and \(\boldsymbol g=(g_1,\ldots,g_T)\) the task heads, so
+\(g_t\circ h\) is the task-\(t\) predictor. With \(T\) source tasks and
+\(n\) examples per task, write
+\[
+ \overline L(h,\boldsymbol g)=\frac1T\sum_{t=1}^T L_t(g_t\circ h),
+ \qquad
+ \overline L_n(h,\boldsymbol g)=\frac1T\sum_{t=1}^T L_{t,n}(g_t\circ h).
+\]
+The bar denotes averaging over tasks; the final sample-size subscript
+denotes empirical averaging. A target task indexed by \(0\), with \(m\)
+examples, has risks \(L_0\) and \(L_{0,m}\). Other descriptive subscripts
+may identify a loss, as in \(L_{01}\), \(L_{\mathrm{DPO}}\), and
+\(L_{\mathrm{DPO},n}\); define each at first use.
+
+\section{Normalization and optimization}
+
+The default empirical risk is a mean over observations. Specify any
+normalization within each observation. Lecture 4 averages log loss over
+tokens within each sequence before averaging over sequences. Lecture 18
+sums log loss along each trajectory before averaging over trajectories.
+The two conventions differ by the horizon factor when lengths are fixed.
+For variable lengths, token-weighted and sequence-weighted averages may
+even have different minimizers.
+
+Use a separate objective symbol when a sum or penalty changes the
+criterion, for example
+\[
+ F_n(\theta)=nL_n(\theta),\qquad
+ F_{\lambda,n}(\theta)=L_n(\theta)+\lambda\Omega(\theta).
+\]
+Replacing a mean by a sum preserves minimizers, but scales gradients,
+smoothness constants, and objective gaps. Preserve that scale in stepsizes
+and optimization guarantees. A notation revision must not silently change
+the normalization.
+
+A generic optimization objective may be denoted \(F\). In an optimization
+section concerned with one fixed loss objective, \(L\) may continue to
+denote that objective, with the sample-size dependence suppressed. State
+this local convention; the letter alone does not assert that the objective
+is a population expectation. Lectures 11 and 12 use this convention.
+
+\section{Local conventions with distinct roles}
+
+Useful, explicitly defined overloading is allowed. Lecture 3 uses
+\(\ell(q,x)\) for log loss at an outcome and
+\(\ell(q,p)=\sum_xp(x)\ell(q,x)\) for its average under a probability
+vector. Preserve this extension and its definitions.
+
+Lecture 2 uses \(R(\mathcal A,f)\) for the risk of a learning procedure
+under a specified joint training--test experiment. This quantity averages
+over training and test randomness, and allows dependence between them.
+Keep it distinct from the population risk of a fixed predictor. Under an
+independent test draw, the procedure risk can be written as the expected
+population risk of its learned predictor. Lecture 15 similarly uses
+\(R_{\mathcal A}(f,n)\) for an algorithm's expected estimation error.
+
+Symbols with unrelated established roles retain those meanings: examples
+include \(L^2\) spaces, Lipschitz constants, code lengths, likelihood
+ratios, rewards, and runtimes. Define local departures where they first
+matter, and keep theorem statements, proofs, glossaries, exercises, and
+solutions synchronized.
+
+\section*{Bibliographical note}
+
+The notation \(L(g),L_n(g)\) for population and empirical error follows
+\href{https://www.numdam.org/article/PS_2005__9__323_0.pdf}{Boucheron,
+Bousquet, and Lugosi, \emph{Theory of classification: a survey of some
+recent advances} (2005), pp.\ 324--325}.
+\href{https://www.szit.bme.hu/~gyorfi/pbook.pdf}{Devroye, Gy\"orfi, and
+Lugosi, \emph{A Probabilistic Theory of Pattern Recognition} (1996)} use
+\(L(g)\) for a fixed classifier's error, \(L_n=L(g_n)\) for a learned
+classifier's conditional population error, and \(\widehat L_n(g)\) for
+empirical error (p.\ 2 and Section 12.1). These are different conventions;
+the course uses the former pair for predictor risks.
+\end{document}

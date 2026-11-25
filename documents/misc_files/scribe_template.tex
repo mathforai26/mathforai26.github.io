@@ -4,6 +4,7 @@
 \usepackage{amsmath,amssymb,amsthm,mathtools}
 \usepackage[inline,shortlabels]{enumitem}
 \usepackage{xcolor}
+\usepackage{../misc_files/course-definition-boxes}
 \usepackage{microtype}
 
 % Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
@@ -66,6 +67,12 @@
 {Lecture \lecturenumber: Lecture title}
 
 % Course-wide notation convention:
+% Consult notation-reference.md and the source definitions it indexes before
+% introducing symbols; repeat the comparison on the completed draft.
+% See learning-notation-conventions.tex: \ell is one-observation loss;
+% L is population risk and L_n is empirical average loss. Keep the standard
+% term empirical risk minimization (ERM). Parameterization does not change
+% this convention. State local exceptions and all normalization factors.
 % Every vector is a column vector. If a matrix stores one vector per position,
 % row i contains the transpose of that vector. Write every row-shaped vector
 % explicitly as the transpose of a column vector.
@@ -105,15 +112,24 @@ Lecture date
 % Let equations carry transparent algebraic operations. Use prose to explain
 % purpose, structural meaning, design choices, and consequences.
 
+% Aim for 100--200 words of opening prose, excluding the title and credits;
+% review an opening exceeding about 250 words. Begin the exposition in Section 1.
+State the motivating question, why it matters, and the principal lesson in
+one short paragraph understandable from the prerequisites.
+
 \noindent\textbf{Reading guide.}
-State the lecture's purpose and prerequisites, identify the material for a
-first reading, and point to optional material. When relevant, distinguish
-what was covered in class from subsequent additions.
+When useful, add a short paragraph identifying prerequisites and material for
+a first reading. Briefly distinguish classroom coverage from additions when
+that distinction helps the reader. Put detailed coverage notices beside the
+relevant sections. Omit a routine inventory of the back matter.
 
 \section{Main question and setup}
 
-State the question developed in the lecture. Define every mathematical object
-before using it. For each matrix or tensor, state what every axis indexes.
+Begin developing the question introduced in the opening. Put definitions,
+notation, examples, and substantive explanations where they are first needed;
+merge any material moved from the opening with existing explanations. Define
+every mathematical object before using it. For each matrix or tensor, state
+what every axis indexes.
 
 \section{Central result or calculation}
 

@@ -124,6 +124,12 @@ or a map from required printed part labels to marks. Parts omitted from a map
 may be declared optional in the homework's general instructions. The homework
 prints the allocation and its total outside the unchanged chunk.
 Homework solutions currently include the whole solution for each selected chunk.
+A homework configuration may set `bundled_lectures` to an explicit list of
+reference lecture numbers. Use an empty list for a self-contained assignment
+that needs no external references; this keeps unrelated or unreleased notes
+out of the downloadable source bundle. Omit the field to retain the default
+of bundling the selected exercises' reference lectures. The build rejects
+unresolved references after this choice.
 The sample is a development example, not an assigned or published homework.
 
 Builds refresh lecture PDFs and their labels first. References to facts outside

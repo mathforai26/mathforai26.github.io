@@ -1,5 +1,6 @@
 """Regression checks for lecture revision dates; run with unittest discover -s scripts."""
 from datetime import datetime, timezone
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -8,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import build_lecture_notes as builder
+import build_exercises as exercises
 
 
 class RevisionDates(unittest.TestCase):
@@ -85,6 +87,54 @@ class RevisionDates(unittest.TestCase):
                 'Page two\nLast revised: 2026-09-02 10:00 UTC-06:00\f')):
             with self.assertRaisesRegex(RuntimeError, 'inconsistent revision dates'):
                 builder.pdf_date(self.source.with_suffix('.pdf'))
+
+    def prepare_cached_build(self):
+        self.source.write_bytes(builder.REVISION.sub(
+            lambda _: builder.revision_macro(self.previous['revised']), self.source.read_bytes()))
+        references = self.root / 'outputs/lecture-labels'
+        references.mkdir(parents=True)
+        self.source.with_suffix('.pdf').write_bytes(b'verified PDF')
+        (references / 'lecture01.aux').write_bytes(b'verified labels')
+        signature = builder.build_signature(self.source, self.previous, references, {})
+        (references / 'lecture01.build.json').write_text(json.dumps(signature))
+        return references
+
+    def test_unchanged_build_does_not_run_tex_or_rewrite_artifacts(self):
+        references = self.prepare_cached_build()
+        pdf = self.source.with_suffix('.pdf')
+        before = pdf.stat().st_mtime_ns
+        with patch.object(builder.subprocess, 'run', side_effect=AssertionError('TeX invoked')):
+            builder.build(self.source, {'lecture01': self.previous}, references, {})
+        self.assertEqual(pdf.stat().st_mtime_ns, before)
+
+    def test_cache_rejects_changed_dependencies_and_artifacts(self):
+        references = self.prepare_cached_build()
+        cached = json.loads((references / 'lecture01.build.json').read_text())
+        self.exercise.write_text('Changed included content')
+        self.assertIsNone(builder.build_signature(self.source, self.previous, references, {}))
+        self.exercise.write_text('An included exercise.\n')
+        for artifact in (self.source.with_suffix('.pdf'), references / 'lecture01.aux'):
+            original = artifact.read_bytes()
+            artifact.write_bytes(b'Altered artifact')
+            self.assertNotEqual(builder.build_signature(self.source, self.previous, references, {}), cached)
+            artifact.unlink()
+            self.assertIsNone(builder.build_signature(self.source, self.previous, references, {}))
+            artifact.write_bytes(original)
+
+    def test_force_bypasses_verified_cache(self):
+        references = self.prepare_cached_build()
+        with patch.object(builder.subprocess, 'run', side_effect=RuntimeError('compiler reached')):
+            with self.assertRaisesRegex(RuntimeError, 'compiler reached'):
+                builder.build(self.source, {'lecture01': self.previous}, references, {}, force=True)
+
+    def test_exercise_snapshot_ignores_generated_date_but_detects_real_edits(self):
+        with patch.object(exercises, 'ROOT', self.root):
+            before = exercises.source_snapshot(self.source)
+            self.source.write_bytes(builder.REVISION.sub(
+                lambda _: builder.revision_macro(self.previous['revised']), self.source.read_bytes()))
+            self.assertEqual(exercises.source_snapshot(self.source), before)
+            self.source.write_bytes(self.source.read_bytes() + b'A genuine edit.\n')
+            self.assertNotEqual(exercises.source_snapshot(self.source), before)
 
 
 if __name__ == '__main__':

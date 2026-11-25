@@ -113,7 +113,32 @@ def save_records(records):
     temporary.replace(DATA)
 
 
-def build(source, records, references, tex_env):
+def build_signature(source, record, references, tex_env):
+    """Identify verified inputs and outputs without invoking TeX."""
+    paths = [ROOT / name for name in record.get('inputs', {})]
+    artifacts = [source.with_suffix('.pdf'), references / source.with_suffix('.aux').name]
+    if (not paths or source not in paths or any(not p.is_file() for p in paths + artifacts)
+            or fingerprints(paths) != record['inputs']
+            or REVISION.findall(source.read_bytes()) != [revision_macro(record['revised'])]):
+        return None
+    return {'record': record,
+            'artifacts': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in artifacts},
+            'builder': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            'texinputs': tex_env.get('TEXINPUTS', '')}
+
+
+def build(source, records, references, tex_env, force=False):
+    cache = references / (source.stem + '.build.json')
+    previous = records.get(source.stem, {})
+    if not force and cache.is_file():
+        try:
+            cached = json.loads(cache.read_text())
+        except (ValueError, OSError):
+            cached = None
+        signature = build_signature(source, previous, references, tex_env)
+        if signature is not None and signature == cached:
+            print(f'{source.stem}: unchanged; reusing verified PDF and labels')
+            return
     original = source.read_bytes()
     source_stat = source.stat()
     if len(REVISION.findall(original)) != 1:
@@ -122,17 +147,22 @@ def build(source, records, references, tex_env):
     with tempfile.TemporaryDirectory(prefix='lecture-build-') as directory:
         directory = Path(directory)
         draft = directory / source.name
-        draft.write_bytes(original)
-        command = ['latexmk', '-norc', '-g', '-pdf', '-recorder', '-interaction=nonstopmode',
+        # Existing dependencies usually determine the date before compilation.
+        # The recorder still discovers new dependencies and verifies the prediction.
+        known = {ROOT / name for name in previous.get('inputs', {})} | {source}
+        predicted = revision_date(fingerprints(known), previous) if all(p.is_file() for p in known) else previous.get('revised', '')
+        initial = REVISION.sub(lambda _: revision_macro(predicted), original)
+        draft.write_bytes(initial)
+        command = ['latexmk', '-norc', '-pdf', '-recorder', '-interaction=nonstopmode',
                    '-halt-on-error', f'-outdir={directory}', str(draft)]
         subprocess.run(command, cwd=source.parent, env=tex_env, check=True)
         paths = recorded_inputs(draft.with_suffix('.fls'), source, records)
         if any(p.stat().st_mtime_ns > started for p in paths):
             raise RuntimeError(f'{source.name}: an input changed during compilation; retry')
         inputs = fingerprints(paths)
-        stamp = revision_date(inputs, records.get(source.stem, {}))
+        stamp = revision_date(inputs, previous)
         revised = REVISION.sub(lambda _: revision_macro(stamp), original)
-        if revised != original:
+        if revised != initial:
             draft.write_bytes(revised)
             subprocess.run(command, cwd=source.parent, env=tex_env, check=True)
         if (source.read_bytes() != original or fingerprints(paths) != inputs
@@ -149,6 +179,9 @@ def build(source, records, references, tex_env):
         shutil.copy2(draft.with_suffix('.pdf'), source.with_suffix('.pdf'))
         records[source.stem] = {'revised': stamp, 'inputs': inputs}
         save_records(records)
+        signature = build_signature(source, records[source.stem], references, tex_env)
+        if signature is not None:
+            cache.write_text(json.dumps(signature, indent=2, sort_keys=True) + '\n')
 
 
 def main():
@@ -156,6 +189,8 @@ def main():
     parser.add_argument('lectures', nargs='*', help='Source paths; defaults to all lecture*.tex')
     parser.add_argument('--sync-only', action='store_true',
                         help='Verify existing PDFs and revision records without compiling')
+    parser.add_argument('--force', action='store_true',
+                        help='Recompile even unchanged inputs (for example after updating TeX)')
     args = parser.parse_args()
     sources = [Path(p).resolve() for p in args.lectures] if args.lectures else sorted(NOTES.glob('lecture*.tex'))
     if any(p.parent != NOTES or p.suffix != '.tex' for p in sources):
@@ -168,7 +203,7 @@ def main():
         # xr-hyper reads labels from earlier lectures in a fresh checkout too.
         tex_env['TEXINPUTS'] = str(references) + os.pathsep + tex_env.get('TEXINPUTS', '')
         for source in sources:
-            build(source, records, references, tex_env)
+            build(source, records, references, tex_env, force=args.force)
     verify(records, sources)
 
 
