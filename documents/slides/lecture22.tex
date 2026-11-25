@@ -1,0 +1,1129 @@
+% Canonical Lecture 22 slide source.
+% Build through lecture22.tex or lecture22-notes.tex.
+\documentclass[11pt,aspectratio=169]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,mathtools,booktabs,array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\usepackage{appendixnumberbeamer}
+\pdfstringdefDisableCommands{\def\translate#1{#1}}
+
+\ifdefined\shownotes
+  \setbeameroption{show only notes}
+\else
+  \setbeameroption{hide notes}
+\fi
+
+\definecolor{Paper}{HTML}{F8F7F2}
+\definecolor{Ink}{HTML}{17324D}
+\definecolor{Blue}{HTML}{155D8B}
+\definecolor{Teal}{HTML}{277C78}
+\definecolor{Gold}{HTML}{B07A20}
+\definecolor{Red}{HTML}{A74420}
+\definecolor{BlueSoft}{HTML}{DCEAF3}
+\definecolor{TealSoft}{HTML}{DCEDE9}
+\definecolor{GoldSoft}{HTML}{F3E8C9}
+\definecolor{RedSoft}{HTML}{F1DDD5}
+\definecolor{Muted}{HTML}{5A6876}
+
+\setbeamercolor{background canvas}{bg=Paper}
+\setbeamercolor{normal text}{fg=Ink,bg=Paper}
+\setbeamercolor{structure}{fg=Blue}
+\setbeamercolor{frametitle}{fg=Blue}
+\setbeamercolor{title}{fg=Blue}
+\setbeamercolor{alerted text}{fg=Red}
+\setbeamerfont{title}{series=\bfseries,size=\LARGE}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\setbeamertemplate{footline}{%
+  \hfill\usebeamercolor[fg]{normal text}\scriptsize
+  \insertframenumber\hspace{8mm}\vspace{2.5mm}}
+\setbeamertemplate{frametitle}{\vspace{2.5mm}\insertframetitle\par\vspace{1.5mm}}
+\setlength{\parskip}{5pt}
+
+\hypersetup{colorlinks=true,urlcolor=Blue,linkcolor=Blue,
+  pdftitle={Lecture 22: Statistical and exact learning},
+  pdfauthor={Csaba Szepesvari}}
+
+\newcommand{\E}{\mathbb E}
+\newcommand{\I}{\mathbb I}
+\renewcommand{\P}{\mathbb P}
+\newcommand{\R}{\mathbb R}
+\newcommand{\cA}{\mathcal A}
+\newcommand{\cH}{\mathcal H}
+\newcommand{\cX}{\mathcal X}
+\newcommand{\cY}{\mathcal Y}
+\newcommand{\cU}{\mathcal U}
+\newcommand{\Law}{\mathcal L}
+\newcommand{\KL}{D}
+
+\newcommand{\source}[1]{\par\vfill{\scriptsize\color{Muted}#1\par}}
+\newcommand{\keyformula}[1]{%
+  \begin{center}\colorbox{BlueSoft}{\parbox{.88\textwidth}{%
+    \centering\vspace{2mm}\Large #1\vspace{2mm}}}\end{center}}
+\newcommand{\slideconclusion}[1]{%
+  \begin{center}{\color{Teal}\bfseries #1}\end{center}}
+\newcommand{\speaker}[4]{%
+  \note{\small
+  \textbf{Time:} #1\par
+  \textbf{Point.} #2\par
+  \textbf{Read the slide.} #3\par
+  \textbf{Conclusion and transition.} #4}}
+\newcommand{\partdivider}[4]{%
+  \begin{frame}[plain]
+  \vspace{18mm}
+  {\small\color{Gold}\bfseries PART #1}\par\vspace{4mm}
+  {\usebeamerfont{title}\color{Blue}#2\par}
+  \vspace{5mm}
+  {\Large\color{Ink}#3\par}
+  \vfill
+  \speaker{30 seconds}{#4}{Read the part question. Pause before introducing new notation.}{State what the next group of slides will establish.}
+  \end{frame}}
+
+\tikzset{
+  arr/.style={-{Stealth[length=2.2mm]},line width=1.2pt,draw=Blue},
+  goldarr/.style={-{Stealth[length=2.2mm]},line width=1.2pt,draw=Gold},
+  redarr/.style={-{Stealth[length=2.2mm]},line width=1.2pt,draw=Red},
+  thinarr/.style={-{Stealth[length=1.8mm]},line width=.9pt,draw=Muted},
+  softbox/.style={rounded corners=2pt,fill=BlueSoft,draw=Blue!65,
+    line width=.8pt,inner sep=6pt,align=center},
+  tealbox/.style={rounded corners=2pt,fill=TealSoft,draw=Teal!70,
+    line width=.8pt,inner sep=6pt,align=center},
+  goldbox/.style={rounded corners=2pt,fill=GoldSoft,draw=Gold!70,
+    line width=.8pt,inner sep=6pt,align=center},
+  redbox/.style={rounded corners=2pt,fill=RedSoft,draw=Red!70,
+    line width=.8pt,inner sep=6pt,align=center},
+  dot/.style={circle,inner sep=0pt,minimum size=5.5pt}
+}
+
+\title{Statistical and exact learning}
+\subtitle{Lecture 22 --- Mathematical Foundations of Modern AI}
+\author{Csaba Szepesv\'ari}
+\date{November 24, 2026}
+
+\begin{document}
+
+\begin{frame}[plain]
+\vspace{8mm}
+{\usebeamerfont{title}\color{Blue}\inserttitle\par}
+\vspace{2mm}
+{\large\insertsubtitle\par}
+\vspace{10mm}
+\begin{center}
+\resizebox{.92\textwidth}{!}{%
+\begin{tikzpicture}[x=1.05cm,y=1cm]
+  \foreach \i in {0,...,8}{
+    \fill[Blue!20] (\i,0) circle (4.8pt);
+    \draw[Blue!70,line width=.8pt] (\i,0) circle (4.8pt);
+  }
+  \fill[Red] (8,0) circle (5.5pt);
+  \draw[Red,line width=1pt] (8,0) circle (9pt);
+  \node[above=6mm,font=\large] at (4,0) {valid inputs};
+  \node[below=8mm,text=Red,font=\bfseries] at (8,0) {decisive case};
+  \draw[arr] (9.2,0)--(10.5,0);
+  \node[softbox,minimum width=30mm] at (12,0) {learning method};
+  \draw[arr] (13.6,0)--(14.9,0);
+  \node[tealbox,minimum width=28mm] at (16.3,0) {learned rule};
+\end{tikzpicture}
+}
+\end{center}
+\vfill
+{\Large\bfseries One intended rule. Every valid input.}\par
+\source{Gy\"orgy, Lattimore, Lazi\'c, and Szepesv\'ari (2025)}
+\speaker{1 minute}{State the engineering question before introducing notation: how can data teach one intended rule on every valid input?}{Point to the common inputs, then the red decisive case. The next slide will assign explicit probabilities instead of leaving frequency implicit.}{The lecture separates missing information in the sample from neutrality built into the learner.}
+\end{frame}
+
+\begin{frame}{A rare input can decide exactness}
+\begin{center}
+\begin{tikzpicture}[x=.9cm,y=1cm]
+  \foreach \i in {0,...,8}{
+    \fill[Blue!35] (\i-.20,1.12) rectangle (\i+.20,1.67);
+    \node[above=1mm,text=Blue,font=\scriptsize] at (\i,1.67) {.11};
+    \node[dot,fill=Blue!45] at (\i,.35) {};
+    \node[dot,fill=Blue!45] at (\i,-.55) {};
+  }
+  \fill[Red!55] (8.8,1.12) rectangle (9.2,1.17);
+  \node[above=1mm,text=Red,font=\scriptsize] at (9,1.17) {.01};
+  \node[dot,fill=Blue!45] at (9,.35) {};
+  \fill[Red] (9,-.55) circle (5.5pt);
+  \draw[Red,line width=1pt] (9,-.55) circle (9pt);
+  \node[left=6mm,text=Ink,font=\bfseries] at (0,1.40) {input law \(\rho\)};
+  \node[left=6mm,text=Blue,font=\bfseries] at (0,.35) {intended \(h^\star\)};
+  \node[left=6mm,text=Gold,font=\bfseries] at (0,-.55) {candidate \(h\)};
+  \draw[decorate,decoration={brace,amplitude=5pt},Blue,line width=.8pt]
+    (-.25,2.04)--(8.25,2.04);
+  \node[above=5mm,text=Blue,font=\bfseries] at (4,2.04)
+    {nine common inputs: .11 each};
+  \node[above=12mm,text=Red,font=\bfseries] at (9,1.17)
+    {one rare input: .01};
+  \draw[redarr] (9,.12)--(9,-.30);
+  \node[right=5mm,text=Red,font=\bfseries] at (9,-.55) {different};
+\end{tikzpicture}
+\end{center}
+\vspace{5mm}
+\begin{columns}[c,onlytextwidth]
+\column{.48\textwidth}
+\begin{center}{\Large statistical error}\par\vspace{2mm}
+\(X\sim\rho,\quad \P(h(X)\ne h^\star(X))=.01\)
+\end{center}
+\column{.48\textwidth}
+\begin{center}{\Large exact correctness}\par\vspace{2mm}
+\(\exists\text{ valid }x:\ h(x)\ne h^\star(x)\)
+\end{center}
+\end{columns}
+\speaker{2 minutes}{Motivate the two correctness criteria using an explicit input distribution.}{Read the bars first: nine inputs each have probability .11, while the last input has probability .01. The row labels introduce \(\rho\), \(h^\star\), and \(h\). Then compare the two rules. They differ only at the rare input, so the displayed probability is .01 while the displayed existential statement shows that exact correctness fails.}{Here, common and rare refer only to probability under \(\rho\); every point remains a valid input. The next slide gives the mathematical types and names the two criteria formally.}
+\end{frame}
+
+\begin{frame}{One target, two correctness criteria}
+\begin{center}
+\begin{tikzpicture}
+  \node[softbox,text width=.88\textwidth,inner sep=4pt] {
+    {\small
+    \(\cX\): valid inputs
+    \qquad
+    \(h^\star\): intended
+    \qquad
+    \(h\): candidate
+    \\[1mm]
+    \(h^\star,h:\cX\to\{0,1\}\)
+    \qquad
+    \(\Law(X)=\rho\)
+    \qquad
+    \(\varepsilon>0\)}
+  };
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}
+\begin{center}
+\begin{tikzpicture}
+  \node[softbox,text width=58mm,minimum height=36mm,inner sep=4pt] {
+    \centering
+    {\color{Blue}\bfseries statistical error}\par\vspace{3mm}
+    \(\displaystyle
+      L_\rho(h):=\P\bigl(h(X)\ne h^\star(X)\bigr)
+    \)\par\vspace{2mm}
+    \(\displaystyle L_\rho(h)\le\varepsilon\)\par\vspace{3mm}
+    {\small probability mass of mistakes}
+  };
+\end{tikzpicture}
+\end{center}
+\column{.49\textwidth}
+\begin{center}
+\begin{tikzpicture}
+  \node[tealbox,text width=58mm,minimum height=36mm,inner sep=4pt] {
+    \centering
+    {\color{Teal}\bfseries exact correctness}\par\vspace{3mm}
+    \(\displaystyle
+      h(x)=h^\star(x)
+    \)\par\vspace{2mm}
+    \(\displaystyle \text{for every }x\in\cX\)\par\vspace{3mm}
+    {\small no mistake on any valid input}
+  };
+\end{tikzpicture}
+\end{center}
+\end{columns}
+\slideconclusion{The target and candidate are fixed; the quantifier over inputs changes.}
+\speaker{2 minutes}{Define the basic objects and model correct notation. Exactness changes the quantifier over inputs; the target remains fixed.}{Read the shared objects in the top band. Then compare the two panels: the statistical criterion averages the mistake indicator under \(\rho\), while exact correctness quantifies over every valid input. The only random object on this slide is \(X\).}{The lecture asks when passive data can identify the fixed rule exactly.}
+\end{frame}
+
+\partdivider{1 of 3}{What passive data distinguish}{What can any learner infer from a sample?}{The proof will isolate an event on which two targets generate exactly the same labeled data.}
+
+\begin{frame}{The target-conditioned experiment}
+The input law \(\rho\) determines which inputs appear; the possible target
+\(h:\cX\to\{0,1\}\) determines their labels.
+\vspace{1mm}
+\[
+ X_1,\ldots,X_n\ \text{are independent},
+ \qquad \Law(X_i)=\rho .
+\]
+\vspace{1mm}
+\keyformula{$\displaystyle
+ D_h=\bigl((X_1,h(X_1)),\ldots,(X_n,h(X_n))\bigr).$}
+\vspace{1mm}
+\begin{center}
+\begin{tikzpicture}[x=1.55cm]
+  \foreach \i in {1,...,5}{
+    \node[softbox,minimum width=14mm] (x\i) at (\i,0) {$X_\i$};
+    \node[tealbox,minimum width=17mm] (y\i) at (\i,-1.2) {$h(X_\i)$};
+    \draw[arr] (x\i)--(y\i);
+  }
+\end{tikzpicture}
+\end{center}
+\speaker{90 seconds}{Define the target-conditioned random experiment before using a failure probability.}{Read the independence and common law of the inputs, then the definition of the labeled dataset \(D_h\). Distinguish random inputs from the fixed rule \(h\).}{The next slide adds the learner and its private randomness to the experiment.}
+\end{frame}
+
+\begin{frame}{The learner returns a random rule}
+\begin{center}
+\begin{tikzpicture}[node distance=11mm]
+  \node[softbox,minimum width=31mm] (data) {dataset \(D_h\)};
+  \node[goldbox,below=of data,minimum width=31mm] (seed) {private seed \(W\)};
+  \node[tealbox,right=22mm of $(data)!0.5!(seed)$,minimum width=41mm] (out) {$H_h=\cA(D_h,W)$};
+  \draw[arr] (data.east)--(out.west);
+  \draw[arr] (seed.east)--(out.west);
+\end{tikzpicture}
+\end{center}
+\vspace{3mm}
+\begin{tabular}{@{}ll@{}}
+\(W\) & independent learner randomness\\[1mm]
+\(H_h\) & random learned rule
+\end{tabular}
+\vspace{2mm}
+\keyformula{$\displaystyle
+ \phi_n(h):=\E\!\left[\I\{H_h\ne h\}\right]
+ =\P(H_h\ne h).$}
+\speaker{90 seconds}{Define the learned rule and its expected exact-learning loss.}{Follow the dataset and private seed into the learner. The indicator is the exact-learning loss: it equals one when the two rules are unequal as functions on \(\cX\). Its expectation is the failure probability \(\phi_n(h)\). The letter \(\phi\) is only a mnemonic for failure; it is not standard notation.}{All later probabilities refer to this joint experiment. The learner \(\cA\) and input law \(\rho\) remain fixed.}
+\end{frame}
+
+\begin{frame}{The disagreement set and its mass}
+Let \(h'\ne h\) be a second rule. Define
+\vspace{3mm}
+\[
+ S:=\{x\in\cX:h(x)\ne h'(x)\},
+ \qquad
+ \alpha:=\rho(S)=\P(X_1\in S).
+\]
+\vspace{5mm}
+\begin{center}
+\begin{tikzpicture}[x=1.05cm,y=1cm]
+  \fill[BlueSoft] (0,-.35) rectangle (4.5,.35);
+  \fill[RedSoft] (4.5,-.35) rectangle (5.6,.35);
+  \fill[BlueSoft] (5.6,-.35) rectangle (10,.35);
+  \draw[Ink,line width=1.1pt] (0,0)--(10,0);
+  \node[above=5mm,text=Blue,font=\bfseries] at (2.25,0) {$h=h'$};
+  \node[above=5mm,text=Red,font=\bfseries] at (5.05,0) {$h\ne h'$};
+  \node[above=5mm,text=Blue,font=\bfseries] at (7.8,0) {$h=h'$};
+  \draw[decorate,decoration={brace,mirror,amplitude=6pt},Red,line width=1pt]
+    (4.5,-.55)--(5.6,-.55);
+  \node[below=8mm,text=Red,font=\bfseries] at (5.05,-.55) {$S$ has mass $\alpha$};
+\end{tikzpicture}
+\end{center}
+\slideconclusion{Only an input in \(S\) can distinguish \(h\) from \(h'\).}
+\speaker{2 minutes}{Introduce the disagreement set and its probability mass.}{Read the set definition first, then the definition of \(\alpha\), then locate the same set in red on the input space.}{The sample distinguishes the rules only if at least one input enters \(S\).}
+\end{frame}
+
+\begin{frame}{The sample may miss the disagreement set}
+Define the event
+\[
+ E:=\bigcap_{i=1}^n\{X_i\notin S\}.
+\]
+\vspace{2mm}
+\begin{center}
+\begin{tikzpicture}[x=1.05cm,y=1cm]
+  \fill[RedSoft] (8.2,-.4) rectangle (9.5,.4);
+  \node[above=5mm,text=Red,font=\bfseries] at (8.85,0) {$S$};
+  \foreach \i/\x in {1/.5,2/1.7,3/2.8,4/4.0,5/5.4,6/6.5,7/7.4}{
+    \node[dot,fill=Blue!55] at (\x,0) {};
+    \node[below=5mm,text=Muted] at (\x,0) {$X_\i$};
+  }
+  \draw[Ink,line width=.8pt] (0,0)--(10,0);
+\end{tikzpicture}
+\end{center}
+\vspace{3mm}
+\keyformula{$\displaystyle
+ \P(E)=\prod_{i=1}^n\P(X_i\notin S)=(1-\alpha)^n.$}
+\speaker{2 minutes}{Compute the probability of the information-deficient event.}{Read the event as an intersection of misses. Use independence to factor its probability, and use \(\P(X_i\notin S)=1-\alpha\).}{The proof will now condition on \(E\).}
+\end{frame}
+
+\begin{frame}{On the miss event, the labeled datasets coincide}
+On \(E\), every sampled input lies outside \(S\). Hence
+\vspace{3mm}
+\keyformula{$\displaystyle
+ h(X_i)=h'(X_i)\quad\text{for every }i,
+ \qquad D_h=D_{h'}.$}
+\vspace{5mm}
+\begin{center}
+\begin{tikzpicture}[x=1.7cm,y=1cm]
+  \node[left=5mm,text=Blue,font=\bfseries] at (.5,.7) {$D_h$};
+  \node[left=5mm,text=Gold,font=\bfseries] at (.5,-.7) {$D_{h'}$};
+  \foreach \i/\y in {1/1,2/0,3/1,4/1,5/0}{
+    \node[softbox,minimum width=17mm] at (\i,.7) {$(X_\i,\y)$};
+    \node[goldbox,minimum width=17mm] at (\i,-.7) {$(X_\i,\y)$};
+    \draw[Muted,line width=.7pt] (\i,.38)--(\i,-.38);
+  }
+\end{tikzpicture}
+\end{center}
+\speaker{2 minutes}{Convert the geometric miss event into equality of the observed mathematical objects.}{Use the definition of \(S\) to obtain equality of every sampled label. Then compare the two dataset rows entry by entry.}{A learner receiving the same data and the same private seed must return the same output.}
+\end{frame}
+
+\begin{frame}{One output rule cannot equal two distinct targets}
+Couple the two target-conditioned experiments with the same input sample and
+the same seed \(W\). On \(E\),
+\vspace{1mm}
+\[
+ H_h=\cA(D_h,W)=\cA(D_{h'},W)=H_{h'}=:H.
+\]
+\vspace{1mm}
+\begin{center}
+\begin{tikzpicture}[node distance=11mm,scale=.88,transform shape]
+  \node[softbox,minimum width=27mm] (h) {target \(h\)};
+  \node[goldbox,below=of h,minimum width=27mm] (hp) {target \(h'\)};
+  \node[tealbox,right=24mm of $(h)!0.5!(hp)$,minimum width=29mm] (H) {one rule \(H\)};
+  \draw[arr] (h.east)--(H.west);
+  \draw[goldarr] (hp.east)--(H.west);
+  \node[right=7mm of H,text=Red,font=\bfseries] {not both};
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+\keyformula{$\displaystyle
+ \I\{H\ne h\}+\I\{H\ne h'\}\ge1.$}
+\speaker{2 minutes}{State the pointwise inequality that drives the lower bound.}{First identify the coupled output \(H\). Since \(h\ne h'\), one rule \(H\) cannot equal both. Translate that fact into the indicator inequality.}{The final step averages this pointwise statement over the miss event.}
+\end{frame}
+
+\begin{frame}{Averaging gives the pairwise lower bound}
+Multiply the indicator inequality by \(\I(E)\) and take expectations:
+\vspace{5mm}
+\begin{align*}
+\phi_n(h)+\phi_n(h')
+&=\P(H_h\ne h)+\P(H_{h'}\ne h')\\[1mm]
+&\ge \E\!\left[
+ \bigl(\I\{H_h\ne h\}+\I\{H_{h'}\ne h'\}\bigr)\I(E)
+ \right]\\[1mm]
+&\ge \P(E).
+\end{align*}
+\vspace{3mm}
+\keyformula{$\displaystyle
+ \phi_n(h)+\phi_n(h')\ge(1-\alpha)^n.$}
+\speaker{4 minutes}{Complete the proof by converting the pointwise inequality into failure probabilities.}{Read each line. The first line is the definition of \(\phi_n\). Restricting to \(E\) gives the first inequality. The coupled indicator inequality gives the second. Substitute \(\P(E)\).}{The argument applies to every learner. It lower-bounds the sum of two failures, not either named target separately.}
+\end{frame}
+
+\begin{frame}{Worst-target lower bound for a hypothesis class}
+\begin{center}{\color{Gold}\bfseries THEOREM}\end{center}
+\vspace{-2mm}
+For every learner \(\cA\) and input law \(\rho\), suppose that
+\(\cH\) contains distinct rules \(h,h'\). Define
+\[
+ \alpha:=\P_{X\sim\rho}\bigl(h(X)\ne h'(X)\bigr),
+ \qquad
+ \Phi_n(\cA,\rho,\cH)
+ :=\sup_{f\in\cH}\P(H_f\ne f).
+\]
+Then
+\keyformula{$\displaystyle
+ \Phi_n(\cA,\rho,\cH)\ge\frac12(1-\alpha)^n.$}
+\vspace{1mm}
+\[
+ 2\Phi_n(\cA,\rho,\cH)
+ \ \ge\ \phi_n(h)+\phi_n(h')
+ \ \ge\ (1-\alpha)^n.
+\]
+\slideconclusion{At least one rule in the pair has large exact-learning loss.}
+\speaker{3 minutes}{State a self-contained class theorem and show its one-line proof.}{Read the quantifiers and define \(\alpha\) directly on this slide; no disagreement-set symbol is needed. Then define the worst-target failure probability and read the two inequalities in the proof.}{The theorem says that at least one member of the pair is hard. It does not identify the intended target as the hard member.}
+\end{frame}
+
+\begin{frame}{Why the class theorem is not enough}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+{\color{Blue}\bfseries class theorem}
+\[
+ \forall\cA\quad \exists f\in\cH:
+ \quad \phi_n(f)\ \text{is large}
+\]
+\column{.48\textwidth}
+{\color{Gold}\bfseries target question}
+\[
+ \text{fixed }(\cA_{\rm use},h^\star):
+ \quad \phi_n(h^\star)=\ ?
+\]
+\end{columns}
+\vspace{2mm}
+\keyformula{$\displaystyle
+ \cA(D,W)=h^\star\ \text{ for every }D,W
+ \quad\Longrightarrow\quad
+ \phi_n(h^\star)=0.$}
+\vspace{3mm}
+\begin{center}
+\begin{tikzpicture}[node distance=8mm]
+  \node[softbox,minimum width=34mm] (actual) {learner actually used\\\(\cA_{\rm use}\)};
+  \node[goldbox,right=of actual,minimum width=38mm] (property) {retain a structural\\learner property};
+  \node[tealbox,right=of property,minimum width=42mm] (class) {prove a bound for every\\learner with that property};
+  \draw[arr] (actual)--(property);
+  \draw[arr] (property)--(class);
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+\slideconclusion{We replace a class of targets by a class of learners.}
+\speaker{3 minutes}{Explain the quantifier mismatch and why the next abstraction concerns learners rather than targets.}{The class theorem allows the hard target to depend on the learner, while the design question fixes both the intended target and the learner actually used. Hard-coding \(h^\star\) would be an excellent solution if the designer could implement the complete rule; the lower bound should not forbid useful target information. Direct analysis of one complete training system is often intractable, so retain a structural property and study the class of learners that share it.}{The next part uses symmetry as that structural property and proves a target-specific lower bound for every learner in the resulting learner class.}
+\end{frame}
+
+\partdivider{2 of 3}{A class of symmetric learners}{What follows from a structural property of the learner?}{We retain one property of the learner actually used: equivariance under task-justified transformations. The resulting theorem applies to every learner with that property.}
+
+\begin{frame}{Why preserve a symmetry?}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}
+\begin{center}
+{\color{Blue}\bfseries label names}\par\vspace{5mm}
+{\Huge\color{Blue}0}\ {\Large\(\longleftrightarrow\)}\ {\Huge\color{Gold}1}\par
+\vspace{5mm}{\small predictions exchange}
+\end{center}
+\column{.34\textwidth}
+\begin{center}
+{\color{Blue}\bfseries i.i.d. batch order}\par\vspace{5mm}
+\begin{tikzpicture}[x=.45cm]
+  \foreach \i/\c in {0/Blue,1/Teal,2/Gold,3/Red}{\fill[\c!70] (\i,0) rectangle +(0.7,.7);}
+  \foreach \i/\c in {0/Gold,1/Red,2/Blue,3/Teal}{\fill[\c!70] (\i,-1) rectangle +(0.7,.7);}
+\end{tikzpicture}
+\vspace{4mm}{\small same output law}
+\end{center}
+\column{.31\textwidth}
+\begin{center}
+{\color{Blue}\bfseries image translation}\par\vspace{4mm}
+\begin{tikzpicture}
+  \draw[Muted] (0,0) rectangle (1.2,1.2);
+  \fill[Teal] (.2,.45) circle (5pt);
+  \draw[Muted] (1.8,0) rectangle (3,1.2);
+  \fill[Teal] (2.7,.45) circle (5pt);
+  \draw[arr] (1.3,.6)--(1.7,.6);
+\end{tikzpicture}
+\vspace{3mm}{\small class preserved}
+\end{center}
+\end{columns}
+\vspace{10mm}
+\begin{center}{\Large data, not representation conventions}\end{center}
+\speaker{3 minutes}{Motivate symmetry through choices that should not depend on arbitrary names, storage order, or origin.}{Read each transformation and the corresponding required change in output. Emphasize that label exchange requires predictions to exchange; the learner need not be invariant.}{A symmetry delegates a choice to data or to an explicit task specification.}
+\end{frame}
+
+\begin{frame}{The task determines valid transformations}
+\renewcommand{\arraystretch}{1.6}
+\begin{center}
+\begin{tabular}{>{\bfseries}lcc}
+transformation & valid example & invalid example\\
+\midrule
+exchange labels & arbitrary class names & unequal error costs\\
+reorder records & i.i.d. batch & time series\\
+translate image & object identity & left-versus-right task
+\end{tabular}
+\end{center}
+\vspace{9mm}
+\begin{center}
+\begin{tikzpicture}[node distance=8mm]
+  \node[softbox] (sem) {task semantics};
+  \node[softbox,right=of sem] (obs) {observation protocol};
+  \node[softbox,right=of obs] (eval) {evaluation};
+  \node[softbox,right=of eval] (prior) {prior knowledge};
+  \draw[arr] (sem)--(obs);
+  \draw[arr] (obs)--(eval);
+  \draw[arr] (eval)--(prior);
+\end{tikzpicture}
+\end{center}
+\vspace{5mm}
+\begin{center}{\large a justified asymmetry is task information}\end{center}
+\speaker{3 minutes}{Draw the boundary between useful and harmful symmetry assumptions.}{Compare each valid and invalid example. Then state the four checks: semantics, data collection, evaluation, and prior knowledge must transform consistently.}{Symmetry is itself an inductive bias. The theorem is meaningful only for transformations that pass this audit.}
+\end{frame}
+
+\begin{frame}{A task transformation has two components}
+Let \(\cY:=\{0,1\}\). A task transformation is a pair of bijections
+\[
+ g=(g_{\cX},g_{\cY}),
+ \qquad
+ g_{\cX}:\cX\to\cX,
+ \qquad
+ g_{\cY}:\cY\to\cY .
+\]
+For \(D=((x_1,y_1),\ldots,(x_n,y_n))\), define
+\keyformula{$\displaystyle
+ gD:=((g_{\cX}x_1,g_{\cY}y_1),\ldots,
+       (g_{\cX}x_n,g_{\cY}y_n)).$}
+\vspace{3mm}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[softbox,minimum width=34mm] (xy) at (-3,0) {$(x_i,y_i)$};
+  \node[goldbox,minimum width=48mm] (gxy) at (3,0)
+    {$(g_{\cX}x_i,g_{\cY}y_i)$};
+  \draw[goldarr] (xy.east)--node[above=2mm] {$g=(g_{\cX},g_{\cY})$} (gxy.west);
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+\slideconclusion{The two components act on different mathematical types.}
+\speaker{2 minutes}{Define a task transformation as a typed pair before using \(gD\).}{Read the input component \(g_{\cX}\) and label component \(g_{\cY}\). Then apply the two maps to the corresponding components of each example. Neither the sample size nor the example index changes.}{The same pair of maps has a natural induced action on prediction rules.}
+\end{frame}
+
+\begin{frame}{Transforming a rule means transforming its graph}
+For \(h:\cX\to\cY\), use the relation
+\[
+ \operatorname{graph}(h)=\{(x,h(x)):x\in\cX\}\subseteq\cX\times\cY .
+\]
+Transform each pair in the relation:
+\[
+ g\,\operatorname{graph}(h)
+ =\{(g_{\cX}x,g_{\cY}h(x)):x\in\cX\}.
+\]
+\vspace{-3mm}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,scale=.88,transform shape]
+  \node[softbox,minimum width=20mm] (X1) at (0,1.05) {$\cX$};
+  \node[softbox,minimum width=20mm] (Y1) at (5.2,1.05) {$\cY$};
+  \node[goldbox,minimum width=20mm] (X2) at (0,-.55) {$\cX$};
+  \node[goldbox,minimum width=20mm] (Y2) at (5.2,-.55) {$\cY$};
+  \draw[arr] (X1.east)--node[above=2mm] {$h$} (Y1.west);
+  \draw[goldarr] (X2.east)--node[below=2mm] {$gh$} (Y2.west);
+  \draw[goldarr] (X1.south)--node[left=2mm] {$g_{\cX}$} (X2.north);
+  \draw[goldarr] (Y1.south)--node[right=2mm] {$g_{\cY}$} (Y2.north);
+\end{tikzpicture}
+\end{center}
+\vspace{-3mm}
+\slideconclusion{Commutativity defines \(gh\):
+\((gh)(g_{\cX}x)=g_{\cY}(h(x))\).}
+\speaker{3 minutes}{Derive the rule action from the elementwise action on relations.}{A function is identified with its graph. Transform every input--output pair in that graph. Since \(g_{\cX}\) is bijective, the transformed relation is the graph of one function, denoted \(gh\). Read the commuting square and its equation. Equivalently, \((gh)(u)=g_{\cY}(h(g_{\cX}^{-1}u))\).}{The rule action is induced by the data transformation; it is not an additional arbitrary definition.}
+\end{frame}
+
+\begin{frame}{An equivariant learner changes consistently}
+For fixed \(D\), define the random rule \(H_D:=\cA(D,W)\).
+\vspace{1mm}
+\begin{center}
+\begin{tikzpicture}[node distance=13mm and 26mm,scale=.88,transform shape]
+  \node[softbox,minimum width=26mm] (D) {$D$};
+  \node[goldbox,below=of D,minimum width=26mm] (gD) {$gD$};
+  \node[tealbox,right=of D,minimum width=28mm] (H) {$H_D$};
+  \node[goldbox,right=of gD,minimum width=42mm] (gH)
+    {\(gH_D\)\\[-1mm]\scriptsize same law as \(H_{gD}\)};
+  \draw[arr] (D)--node[above] {learn} (H);
+  \draw[goldarr] (gD)--node[below] {learn} (gH);
+  \draw[goldarr] (D)--node[left] {data action \(g\)} (gD);
+  \draw[goldarr] (H)--node[right] {rule action \(g\)} (gH);
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+\keyformula{$\displaystyle H_{gD}\ \stackrel{\mathrm d}{=}\ gH_D.$}
+\begin{center}{\small equality in law over the private seed \(W\)}\end{center}
+\speaker{2 minutes}{State equivariance as equality in law, using the data and rule actions just defined.}{Follow the top and right path to \(gH_D\), then the left and bottom path to \(H_{gD}\). The lower-right box records that the two random rules have the same law; they need not be equal for unrelated seeds.}{Equivariance means that learning and transformation commute in distribution.}
+\end{frame}
+
+\begin{frame}{Asymmetric data can select one alternative}
+\begin{center}
+\begin{tikzpicture}[node distance=14mm]
+  \node[softbox,minimum width=27mm] (h) {rule \(h\)};
+  \node[goldbox,below=of h,minimum width=27mm] (gh) {rule \(gh\)};
+  \node[redbox,right=24mm of $(h)!0.5!(gh)$,minimum width=36mm] (D) {dataset enters\\disagreement set};
+  \node[tealbox,right=20mm of D,minimum width=34mm] (out) {one rule selected};
+  \draw[arr] (h.east)--(D.west);
+  \draw[goldarr] (gh.east)--(D.west);
+  \draw[arr] (D)--(out);
+\end{tikzpicture}
+\end{center}
+\vspace{10mm}
+\begin{center}{\Large transformed evidence \(\Longrightarrow\) transformed choice}\end{center}
+\vspace{5mm}
+\begin{center}{\large equivariance permits the data to break the symmetry}\end{center}
+\speaker{90 seconds}{Prevent the interpretation that a symmetric learner must remain undecided.}{The dataset contains an example on which \(h\) and \(gh\) disagree, so the learner may choose. Under transformed evidence, equivariance requires the transformed choice.}{The lower bound needs both learner equivariance and data that usually fail to enter the disagreement set.}
+\end{frame}
+
+\begin{frame}{Symmetry belongs to the complete learner}
+\begin{center}
+\begin{tikzpicture}[node distance=2mm]
+  \node[softbox,font=\scriptsize,minimum width=16mm] (prep) {preprocess};
+  \node[softbox,font=\scriptsize,right=of prep,minimum width=16mm] (arch) {model};
+  \node[softbox,font=\scriptsize,right=of arch,minimum width=16mm] (init) {initialize};
+  \node[softbox,font=\scriptsize,right=of init,minimum width=16mm] (obj) {objective};
+  \node[softbox,font=\scriptsize,right=of obj,minimum width=16mm] (upd) {update};
+  \node[softbox,font=\scriptsize,right=of upd,minimum width=16mm] (stop) {stop};
+  \node[softbox,font=\scriptsize,right=of stop,minimum width=16mm] (tie) {ties};
+  \draw[arr] (prep)--(arch); \draw[arr] (arch)--(init); \draw[arr] (init)--(obj);
+  \draw[arr] (obj)--(upd); \draw[arr] (upd)--(stop); \draw[arr] (stop)--(tie);
+  \foreach \n in {prep,arch,init,obj,upd,stop,tie}{\node[above=4mm of \n,text=Teal,font=\bfseries] {$\checkmark$};}
+\end{tikzpicture}
+\end{center}
+\vspace{9mm}
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\begin{center}{\color{Teal}\bfseries can preserve}\par\vspace{3mm}
+full-batch gradient descent\par coupled minibatch SGD\par momentum, isotropic weight decay\end{center}
+\column{.47\textwidth}
+\begin{center}{\color{Red}\bfseries can break}\par\vspace{3mm}
+coordinate-specific preprocessing\par asymmetric regularization\par deterministic hard-decision ties\end{center}
+\end{columns}
+\vspace{2mm}
+\slideconclusion{Every component must preserve the transformation.}
+\speaker{2 minutes}{Apply the symmetry requirement to the entire training procedure.}{Read the pipeline from preprocessing through the hard-decision rule. Then compare examples of components that preserve or break a transformation.}{An architectural symmetry alone does not establish equivariance of the learner.}
+\end{frame}
+
+\begin{frame}{Parameter action for the task transformation}
+The task fixes \(g=(g_{\cX},g_{\cY})\) first. The model family must supply
+an orthogonal \(S_g\in\R^{p\times p}\) satisfying
+\begin{columns}[c,onlytextwidth]
+\column{.46\textwidth}
+\[
+ f_{S_g\theta}(g_{\cX}x)
+ =g_{\cY}\bigl(f_\theta(x)\bigr)
+ \quad\forall\theta,x.
+\]
+\column{.52\textwidth}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,scale=.67,transform shape]
+  \node[softbox,minimum width=25mm] (x) at (-2.7,1) {$x$};
+  \node[softbox,minimum width=32mm] (fx) at (2.7,1) {$f_\theta(x)$};
+  \node[goldbox,minimum width=25mm] (gx) at (-2.7,-1) {$g_{\cX}x$};
+  \node[goldbox,minimum width=32mm] (gfx) at (2.7,-1)
+    {$g_{\cY}(f_\theta(x))$};
+  \draw[arr] (x.east)--node[above=2mm] {$f_\theta$} (fx.west);
+  \draw[goldarr] (gx.east)--node[below=2mm] {$f_{S_g\theta}$} (gfx.west);
+  \draw[goldarr] (x.south)--node[left=2mm] {$g_{\cX}$} (gx.north);
+  \draw[goldarr] (fx.south)--node[right=2mm] {$g_{\cY}$} (gfx.north);
+\end{tikzpicture}
+\end{center}
+\end{columns}
+\vspace{2mm}
+\begin{center}
+\small
+Example: \(f_\theta(x)=\theta^\top x\), \(g_{\cX}x=Px\),
+\(g_{\cY}=\mathrm{id}\), and \(S_g=P\), because
+\((P\theta)^\top(Px)=\theta^\top x\).
+\end{center}
+\slideconclusion{\(g\) comes from the task; the parameterization must supply \(S_g\).}
+\speaker{3 minutes}{Explain where the parameter action comes from.}{Start with the task transformation \(g\), which was fixed before this slide. Then seek an orthogonal parameter transformation \(S_g\) that makes the diagram commute. In the coordinate-permutation example, the model parameterization determines \(S_g=P\). A compatible \(S_g\) need not exist. Orthogonality is used in the Euclidean-gradient calculation on the next slides.}{A task symmetry leads to gradient equivariance only when the model admits a compatible orthogonal parameter action.}
+\end{frame}
+
+\begin{frame}{Objective invariance under the parameter action}
+For the same \(g\) and \(S_g\), let \(F_D:\R^p\to\R\) be the complete
+training objective.
+\vspace{0mm}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,scale=.86,transform shape]
+  \node[softbox,minimum width=37mm] (a) at (-3.5,1) {\(D,\theta\)};
+  \node[goldbox,minimum width=37mm] (b) at (3.5,1) {\(gD,S_g\theta\)};
+  \node[tealbox,minimum width=37mm] (va) at (-3.5,-1.1) {\(F_D(\theta)\)};
+  \node[tealbox,minimum width=37mm] (vb) at (3.5,-1.1)
+    {\(F_{gD}(S_g\theta)\)};
+  \draw[goldarr] (a.east)--node[above=2mm] {\((g,S_g)\)} (b.west);
+  \draw[thinarr] (a.south)--node[left=2mm] {\scriptsize evaluate} (va.north);
+  \draw[thinarr] (b.south)--node[right=2mm] {\scriptsize evaluate} (vb.north);
+  \node[font=\Large] at (0,-1.1) {\(=\)};
+\end{tikzpicture}
+\end{center}
+\vspace{-1mm}
+\keyformula{$\displaystyle
+ F_{gD}(S_g\theta)=F_D(\theta)
+ \qquad\text{for every }D,\theta.$}
+\begin{center}{\small
+\(F_D\) includes the loss, regularization, and normalization.}\end{center}
+\vspace{-1mm}
+\slideconclusion{The transformed problem has the same objective values.}
+\speaker{2 minutes}{State objective invariance for the parameter action just constructed.}{Read the top row first: transform the dataset by \(g\) and the parameters by \(S_g\). Then evaluate the two complete objectives. The equality must include every term used by the optimizer.}{Differentiating this equality determines how the gradients transform.}
+\end{frame}
+
+\begin{frame}{Differentiating invariance transforms the gradient}
+Differentiate \(F_{gD}(S_g\theta)=F_D(\theta)\) with respect to \(\theta\).
+\vspace{6mm}
+\begin{align*}
+ S_g^\top\nabla F_{gD}(S_g\theta)
+ &=\nabla F_D(\theta) &&\text{chain rule},\\[3mm]
+ \nabla F_{gD}(S_g\theta)
+ &=S_g\nabla F_D(\theta) &&\text{because \(S_g\) is orthogonal}.
+\end{align*}
+\vspace{7mm}
+\begin{center}
+\begin{tikzpicture}[node distance=19mm]
+  \node[softbox,minimum width=39mm] (grad) {$\nabla F_D(\theta)$};
+  \node[goldbox,right=of grad,minimum width=44mm] (sgrad) {$\nabla F_{gD}(S_g\theta)$};
+  \draw[goldarr] (grad)--node[above] {$S_g$} (sgrad);
+\end{tikzpicture}
+\end{center}
+\speaker{3 minutes}{Teach the reusable calculation: differentiate an invariance identity and use orthogonality.}{Read the chain-rule line carefully. Then multiply by \(S_g\) and use \(S_gS_g^\top=I\) to obtain the gradient transformation.}{The gradient relation makes the update commute with the transformation.}
+\end{frame}
+
+\begin{frame}{One update preserves the parameter relation}
+Let \(\theta_t\) train on \(D\), and let \(\theta'_t\) train on \(gD\). Assume \(\theta'_t=S_g\theta_t\).
+\vspace{4mm}
+\begin{align*}
+\theta'_{t+1}
+&=\theta'_t-\eta_t\nabla F_{gD}(\theta'_t)\\
+&=S_g\theta_t-\eta_t S_g\nabla F_D(\theta_t)\\
+&=S_g\bigl(\theta_t-\eta_t\nabla F_D(\theta_t)\bigr)\\
+&=S_g\theta_{t+1}.
+\end{align*}
+\vspace{4mm}
+\begin{center}{\Large
+\(
+\theta'_0=S_g\theta_0
+\quad\Longrightarrow\quad
+\theta'_t=S_g\theta_t\ \text{for every }t
+\)}\end{center}
+\speaker{3 minutes}{Propagate the gradient identity through the iterative algorithm.}{Read the update line by line. The second line uses both the induction assumption and the transformed-gradient identity. The final statement follows by induction from the coupled initialization.}{The prediction identity then converts coupled parameters into equivariant learned rules.}
+\end{frame}
+
+\begin{frame}{Input-permutation and label-flip symmetries}
+\begin{center}
+\small
+\(z_\theta(x)\in\R\): scalar output score
+\qquad
+\(\ell_{\rm ce}(z,y)=\log(1+\exp z)-yz\)
+\end{center}
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}
+\begin{center}
+{\color{Blue}\bfseries input permutation \(P\)}\par
+\begin{tikzpicture}[scale=.72,transform shape]
+  \node[softbox,minimum width=14mm] (x) at (0,.85) {$x$};
+  \node[goldbox,minimum width=14mm] (px) at (0,-.85) {$Px$};
+  \node[tealbox,minimum width=28mm] (a) at (4.1,0)
+    {$W_1x$\\[-1mm]\scriptsize same pre-activation};
+  \draw[arr] (x.east)--node[above,sloped] {$W_1$} (a.north west);
+  \draw[goldarr] (px.east)--node[below,sloped] {$W_1P^\top$} (a.south west);
+  \draw[goldarr] (x.south)--node[left] {$P$} (px.north);
+\end{tikzpicture}
+\par\vspace{1mm}
+{\small \(W_1\mapsto W_1P^\top\)}\par
+\(\displaystyle z_{S_P\theta}(Px)=z_\theta(x)\)
+\end{center}
+\column{.49\textwidth}
+\begin{center}
+{\color{Gold}\bfseries binary-label flip}\par
+\begin{tikzpicture}[scale=.72,transform shape]
+  \node[softbox,minimum width=21mm] (zy) at (0,.85) {$(z,y)$};
+  \node[goldbox,minimum width=21mm] (fzy) at (0,-.85) {$(-z,1-y)$};
+  \node[tealbox,minimum width=29mm] (loss) at (4.1,0)
+    {$\ell_{\rm ce}(z,y)$\\[-1mm]\scriptsize same loss};
+  \draw[arr] (zy.east)--node[above,sloped] {$\ell_{\rm ce}$} (loss.north west);
+  \draw[goldarr] (fzy.east)--node[below,sloped] {$\ell_{\rm ce}$} (loss.south west);
+  \draw[goldarr] (zy.south)--node[left] {\scriptsize flip} (fzy.north);
+\end{tikzpicture}
+\par\vspace{1mm}
+{\small \((w_{\rm out},b_{\rm out})\mapsto(-w_{\rm out},-b_{\rm out})\)}\par
+\(\displaystyle \ell_{\rm ce}(-z,1-y)=\ell_{\rm ce}(z,y)\)
+\end{center}
+\end{columns}
+\begin{center}
+\footnotesize
+exchangeable initialization \qquad invariant objective \qquad
+GD or Adam updates \qquad symmetric ties
+\end{center}
+\slideconclusion{\(
+ H_{gD}\stackrel{\mathrm d}{=}gH_D
+\) for input permutations and label flips.}
+\speaker{3 minutes}{Instantiate the abstract parameter action for two symmetries of a standard MLP.}{On the left, follow the two paths to the same first-layer pre-activation: \(W_1x=(W_1P^\top)(Px)\). On the right, negating the output-layer weights and bias negates the score, while flipping the label leaves binary cross-entropy unchanged. Then read the four complete-procedure checks.}{These parameter actions are signed coordinate permutations. With all four checks, gradient-descent- or Adam-trained MLPs are equivariant under the input and label actions used in the lower bound.}
+\end{frame}
+
+\partdivider{3 of 3}{A fixed-target lower bound}{How does symmetry turn a pairwise bound into a target-specific bound?}{Input-law invariance and learner equivariance make the two pairwise failure probabilities equal. The earlier proof then lower-bounds the intended target itself.}
+
+\begin{frame}{Symmetry makes the two failures equal}
+Fix a transformation \(g\) and a target \(h\). Assume
+\[
+ g_{\cX}X\ \stackrel{\mathrm d}{=}\ X
+ \qquad\text{and}\qquad
+ H_{gD}\ \stackrel{\mathrm d}{=}\ gH_D.
+\]
+\vspace{4mm}
+\begin{center}
+\begin{tikzpicture}[node distance=16mm]
+  \node[softbox,minimum width=31mm] (dh) {$D_h$};
+  \node[goldbox,right=of dh,minimum width=31mm] (gdh) {$gD_h$};
+  \node[goldbox,right=of gdh,minimum width=31mm] (dgh) {$D_{gh}$};
+  \draw[goldarr] (dh)--node[above] {$g$} (gdh);
+  \draw[goldarr] (gdh)--node[above] {same law} (dgh);
+\end{tikzpicture}
+\end{center}
+\vspace{5mm}
+\[
+ \Law(gD_h)=\Law(D_{gh})
+ \quad\Longrightarrow\quad
+ \phi_n(h)=\phi_n(gh).
+\]
+\speaker{3 minutes}{Prove the equality that the class-based result lacked.}{Read the two assumptions: the input law is invariant and the learner is equivariant. Transforming every example from target \(h\) produces data with the same law as data from target \(gh\). Equivariance transports the output and the failure event.}{The pairwise sum bound can now be divided equally between the intended target and its transformed alternative.}
+\end{frame}
+
+\begin{frame}{Fixed-target symmetry lower bound}
+\textbf{Theorem.}\enspace Let \(X_1,\ldots,X_n\) be i.i.d. with law \(\rho\). Fix a learner with output
+\(H_D\), a target \(h^\star\), and \(g=(g_{\cX},g_{\cY})\). Assume
+\[
+ g_{\cX}X_1\stackrel{\mathrm d}{=}X_1,
+ \qquad
+ H_{gD}\stackrel{\mathrm d}{=}gH_D\ \text{for every fixed }D,
+ \qquad
+ gh^\star\ne h^\star.
+\]
+Define
+\vspace{-2mm}
+\[
+ \alpha_g:=\P\bigl(h^\star(X_1)\ne(gh^\star)(X_1)\bigr).
+\]
+Then
+\keyformula{$\displaystyle
+ \phi_n(h^\star)\ge\frac12(1-\alpha_g)^n.$}
+\vspace{0mm}
+\[
+ 2\phi_n(h^\star)
+ =\phi_n(h^\star)+\phi_n(gh^\star)
+ \ge(1-\alpha_g)^n.
+\]
+\source{Target-specific symmetry lower bound; Gy\"orgy, Lattimore, Lazi\'c, and Szepesv\'ari (2025).}
+\speaker{3 minutes}{State the theorem with all conditions visible.}{Identify the random-input condition, learner equivariance for every fixed dataset, and the requirement that the transformed rule be distinct. Then define \(\alpha_g\). The final displayed line is the proof: symmetry makes the two failure probabilities equal, and the pairwise theorem lower-bounds their sum.}{The theorem concerns one fixed target. The transformed rule appears because the learner treats it symmetrically.}
+\end{frame}
+
+\begin{frame}{The intended rule compares two binary integers}
+Let \(m\ge1\), let \(x\in\{0,1\}^{2m}\), and split \(x\) into two \(m\)-bit blocks.
+\vspace{1mm}
+\begin{center}
+\begin{tikzpicture}[x=.85cm,y=1cm]
+  \foreach \i/\b in {0/1,1/0,2/1,3/1}{\node[softbox,inner sep=5pt] at (\i,0) {$\b$};}
+  \foreach \i/\b in {5/1,6/0,7/1,8/0}{\node[goldbox,inner sep=5pt] at (\i,0) {$\b$};}
+  \draw[decorate,decoration={brace,mirror,amplitude=6pt},Blue] (-.35,-.55)--(3.35,-.55);
+  \draw[decorate,decoration={brace,mirror,amplitude=6pt},Gold] (4.65,-.55)--(8.35,-.55);
+  \node[below=7mm,text=Blue,font=\large\bfseries] at (1.5,-.55) {$L(x)$};
+  \node[below=7mm,text=Gold,font=\large\bfseries] at (6.5,-.55) {$R(x)$};
+\end{tikzpicture}
+\end{center}
+\vspace{2mm}
+\begin{columns}[c,onlytextwidth]
+\column{.48\textwidth}
+\begin{center}{\color{Blue}\bfseries intended}\par
+\[ h_{\ge}(x):=\I\{L(x)\ge R(x)\} \]\end{center}
+\column{.48\textwidth}
+\begin{center}{\color{Gold}\bfseries alternative}\par
+\[ h_{>}(x):=\I\{L(x)>R(x)\} \]\end{center}
+\end{columns}
+\slideconclusion{The rules differ only in their treatment of equality.}
+\speaker{2 minutes}{Define the intended target and the second comparison rule before introducing their symmetry.}{Read the two bit blocks as nonnegative integers. Then define the two rules. Both rules are affine linear classifiers; their only semantic difference is the treatment of equality.}{The next slide constructs a transformation that maps the intended rule to the alternative.}
+\end{frame}
+
+\begin{frame}{Block swap and label flip map \(\ge\) to \(>\)}
+Let \(s:\cX\to\cX\) swap the two input blocks, let
+\(c:\cY\to\cY\) satisfy \(c(y)=1-y\), and set \(g=(s,c)\).
+\vspace{1mm}
+\begin{align*}
+(gh_{\ge})(x)
+&=c\bigl(h_{\ge}(s^{-1}x)\bigr)\\
+&=1-\I\{R(x)\ge L(x)\}\\
+&=\I\{L(x)>R(x)\}\\
+&=h_{>}(x).
+\end{align*}
+\vspace{0mm}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[softbox,minimum width=29mm] (ge) at (-3.2,0) {$h_{\ge}$};
+  \node[goldbox,minimum width=29mm] (gt) at (3.2,0) {$h_{>}$};
+  \draw[goldarr] (ge.east)--node[above=3mm] {$g=(s,c)$} (gt.west);
+  \node[font=\small,text=Ink] at (0,-.72)
+    {input: swap blocks \qquad output: flip label};
+\end{tikzpicture}
+\end{center}
+\speaker{3 minutes}{Verify the induced action algebraically instead of relying on a suggestive picture.}{Read the definitions of \(s,c,g\). In the calculation, swapping the blocks exchanges \(L\) and \(R\); flipping the label complements the comparison. The complement of \(R\ge L\) is \(L>R\).}{The two rules are orbit-related for a learner with block-swap and label-flip symmetry.}
+\end{frame}
+
+\begin{frame}{The two rules disagree exactly on ties}
+Assume \(X\) is uniform on \(\{0,1\}^{2m}\).
+\begin{columns}[c,onlytextwidth]
+\column{.51\textwidth}
+\begin{center}
+\begin{tikzpicture}[x=.54cm,y=.54cm]
+  \foreach \i in {0,...,7}{
+    \foreach \j in {0,...,7}{
+      \ifnum\i=\j
+        \fill[Red!75] (\i,\j) rectangle +(1,1);
+      \else
+        \ifnum\i>\j \fill[Blue!20] (\i,\j) rectangle +(1,1);
+        \else \fill[Gold!20] (\i,\j) rectangle +(1,1); \fi
+      \fi
+      \draw[Paper,line width=.4pt] (\i,\j) rectangle +(1,1);
+    }
+  }
+  \draw[Ink,line width=.8pt] (0,0) rectangle (8,8);
+  \node[below=4mm] at (4,0) {$L$};
+  \node[left=4mm,rotate=90] at (0,4) {$R$};
+  \node[right=3mm,text=Red,font=\bfseries] at (8,4) {ties};
+\end{tikzpicture}
+\end{center}
+\column{.45\textwidth}
+\begin{align*}
+\#\{(L,R):L=R\}&=2^m,\\
+\#\{(L,R)\}&=2^{2m}.
+\end{align*}
+\vspace{5mm}
+\keyformula{$\displaystyle
+ \alpha_g=\P(L(X)=R(X))=2^{-m}.$}
+\end{columns}
+\speaker{2 minutes}{Compute the disagreement probability by exact counting.}{Use the grid for \(m=3\): the red diagonal contains one tie for each value of \(L\). Generalize to \(2^m\) diagonal pairs among \(2^{2m}\) ordered pairs.}{The orbit-related alternative differs from the intended rule on an exponentially small set.}
+\end{frame}
+
+\begin{frame}{Passive examples require exponentially many samples}
+For an equivariant learner under the block-swap and label-flip transformation,
+\vspace{2mm}
+\keyformula{$\displaystyle
+ \phi_n(h_{\ge})
+ \ge\frac12\bigl(1-2^{-m}\bigr)^n.$}
+\vspace{3mm}
+Using \((1-z)^n\ge1-nz\),
+\[
+ n<2^{m-1}
+ \quad\Longrightarrow\quad
+ \phi_n(h_{\ge})>\frac14.
+\]
+\vspace{2mm}
+\begin{center}{\large full support \quad balanced labels \quad linear target}\end{center}
+\speaker{2 minutes}{Instantiate the fixed-target theorem for a concrete gradient learner.}{Substitute \(\alpha_g=2^{-m}\) into the theorem. Then use the elementary inequality to obtain the quarter-failure statement. Mention that standard symmetric MLP training can satisfy the equivariance assumptions stated earlier.}{The obstruction is information about equality, not representation capacity or ordinary class balance.}
+\end{frame}
+
+\begin{frame}{One selected tie communicates the convention}
+\begin{columns}[c,onlytextwidth]
+\column{.49\textwidth}
+\begin{center}
+{\color{Blue}\bfseries passive sampling}\par\vspace{5mm}
+\begin{tikzpicture}[x=.48cm,y=.48cm]
+  \foreach \i in {0,...,7}{\foreach \j in {0,...,7}{
+    \ifnum\i=\j \fill[Red!65] (\i,\j) rectangle +(1,1);
+    \else \fill[Blue!16] (\i,\j) rectangle +(1,1); \fi}}
+  \draw[Ink,line width=.8pt] (0,0) rectangle (8,8);
+  \fill[Ink] (5.5,1.5) circle (3pt);
+  \node[below=4mm] at (4,0) {random input};
+\end{tikzpicture}
+\vspace{5mm}{\Large tie probability \(2^{-m}\)}
+\end{center}
+\column{.49\textwidth}
+\begin{center}
+{\color{Gold}\bfseries selected query}\par\vspace{5mm}
+\begin{tikzpicture}[x=.48cm,y=.48cm]
+  \foreach \i in {0,...,7}{\foreach \j in {0,...,7}{
+    \ifnum\i=\j \fill[Red!65] (\i,\j) rectangle +(1,1);
+    \else \fill[Blue!16] (\i,\j) rectangle +(1,1); \fi}}
+  \draw[Ink,line width=.8pt] (0,0) rectangle (8,8);
+  \fill[Teal] (5.5,5.5) circle (4pt);
+  \draw[Teal,line width=1.2pt] (5.5,5.5) circle (7pt);
+  \node[below=4mm] at (4,0) {$L=R$};
+\end{tikzpicture}
+\vspace{5mm}{\Large label \(1\) under \(h_{\ge}\)}
+\end{center}
+\end{columns}
+\speaker{2 minutes}{Contrast the passive information protocol with target-aware teaching using the same exact sample space.}{On the left, a random input hits the red diagonal with probability \(2^{-m}\). On the right, the teacher deliberately selects a diagonal cell. Its label distinguishes \(\ge\) from \(>\).}{The learner may remain symmetric; the teaching protocol supplies the missing evidence.}
+\end{frame}
+
+\begin{frame}{Where can task information enter?}
+\begin{center}
+\begin{tikzpicture}[node distance=12mm and 18mm,scale=.86,transform shape]
+  \node[tealbox,minimum width=31mm] (learner) {complete learner};
+  \node[goldbox,above left=of learner,minimum width=31mm] (teach) {selected examples};
+  \node[goldbox,below left=of learner,minimum width=31mm] (query) {active queries};
+  \node[softbox,above right=of learner,minimum width=31mm] (prior) {task structure};
+  \node[softbox,below right=of learner,minimum width=31mm] (verify) {counterexamples};
+  \draw[goldarr] (teach)--(learner); \draw[goldarr] (query)--(learner);
+  \draw[arr] (prior)--(learner); \draw[arr] (verify)--(learner);
+\end{tikzpicture}
+\end{center}
+\vspace{5mm}
+\begin{center}{\large every exact-learning method must identify the intended alternative}\end{center}
+\speaker{2 minutes}{Turn the lower bound into a design question.}{Read the four information sources. Selected examples and queries change the data protocol. Task structure installs a justified asymmetry. Verification can search for a disagreement and return a counterexample.}{The theorem asks the designer to identify where task-specific information enters.}
+\end{frame}
+
+\begin{frame}{Lecture 22}
+\begin{center}
+\begin{tikzpicture}[node distance=9mm]
+  \node[softbox,minimum width=92mm] (a) {Passive data can miss the only inputs that distinguish two rules.};
+  \node[goldbox,below=of a,minimum width=92mm] (b) {Learner symmetry makes the two target-conditioned failures equal.};
+  \node[tealbox,below=of b,minimum width=92mm] (c) {Together they give a lower bound for one intended target.};
+  \draw[arr] (a)--(b); \draw[arr] (b)--(c);
+\end{tikzpicture}
+\end{center}
+\vspace{8mm}
+\begin{columns}[c,onlytextwidth]
+\column{.31\textwidth}
+\begin{center}{\Large\color{Red}\((1-\alpha)^n\)}\par missed disagreement\end{center}
+\column{.34\textwidth}
+\begin{center}{\Large\color{Blue}\(\tfrac12(1-\alpha)^n\)}\par fixed-target failure\end{center}
+\column{.31\textwidth}
+\begin{center}{\Large\color{Teal}\(1\) selected tie}\par missing evidence supplied\end{center}
+\end{columns}
+\speaker{1 minute}{Close with the mathematical argument rather than a list of topics.}{Read the three statements from top to bottom. Then connect the three numerical summaries to the missed-disagreement event, the symmetry theorem, and the selected comparison query.}{End with the question students should carry forward: which component supplies the information that selects the intended behavior?}
+\end{frame}
+
+\appendix
+
+\begin{frame}[plain,noframenumbering]
+\begin{center}
+\vspace{19mm}
+{\small\color{Gold}\bfseries OPTIONAL MATERIAL}\par\vspace{7mm}
+{\usebeamerfont{title}\color{Ink}Additional results and proof details}\par\vspace{8mm}
+{\large\color{Blue}Use as needed after the main lecture}
+\end{center}
+\speaker{10 seconds}{Mark the end of the main lecture.}{The remaining slides supply optional proofs and extensions.}{Return to these slides only when time or questions require them.}
+\end{frame}
+
+\begin{frame}{Exactness is zero error under every input law}
+Let \(\nu\) range over all probability laws on \(\cX\), and let \(X_\nu\) have law \(\nu\). Define
+\[
+ L_\nu(h):=\P\bigl(h(X_\nu)\ne h^\star(X_\nu)\bigr).
+\]
+\vspace{5mm}
+\keyformula{$\displaystyle
+ \sup_\nu L_\nu(h)
+ =\max_{x\in\cX}\I\{h(x)\ne h^\star(x)\}.$}
+\vspace{5mm}
+\begin{center}
+\begin{tikzpicture}[node distance=15mm]
+  \node[redbox,minimum width=36mm] (bad) {mistake at \(x_0\)};
+  \node[goldbox,right=of bad,minimum width=40mm] (point) {$\nu=\delta_{x_0}$};
+  \node[tealbox,right=of point,minimum width=35mm] (one) {$L_\nu(h)=1$};
+  \draw[goldarr] (bad)--(point); \draw[arr] (point)--(one);
+\end{tikzpicture}
+\end{center}
+\speaker{3 minutes}{Give the distributional-robustness characterization if students ask why exactness is a worst-case input criterion.}{An average is at most the maximum pointwise error. For the reverse inequality, concentrate \(\nu\) at a point attaining that maximum.}{The proposition changes the input law, not the target rule.}
+\end{frame}
+
+\begin{frame}{The pairwise proof as a conditioning argument}
+\begin{align*}
+E&=\bigcap_{i=1}^n\{h(X_i)=h'(X_i)\},
+&\P(E)&=(1-\alpha)^n,\\[1mm]
+D_h&=D_{h'}\quad\text{on }E,
+&H_h&=H_{h'}\quad\text{on }E,\\[1mm]
+\I\{H_h\ne h\}+\I\{H_{h'}\ne h'\}
+&\ge1\quad\text{on }E.
+\end{align*}
+\vspace{5mm}
+\[
+\phi_n(h)+\phi_n(h')
+\ge\E\!\left[
+ \bigl(\I\{H_h\ne h\}+\I\{H_{h'}\ne h'\}\bigr)\I(E)
+\right]
+\ge\P(E).
+\]
+\speaker{2 minutes}{Provide the complete proof on one page after the staged presentation.}{Read the three structural facts in order, then the expectation inequality.}{The proof uses a coupling to place the two learning experiments on one probability space.}
+\end{frame}
+
+\begin{frame}{Equivariance as a probability-kernel identity}
+For a set \(B\) of output rules, write \(gB:=\{gh:h\in B\}\). If \(\cA(\,\cdot\mid D)\) is the conditional law of the learner output, then equivariance means
+\vspace{5mm}
+\keyformula{$\displaystyle
+ \cA(gB\mid gD)=\cA(B\mid D)
+ \qquad\text{for every }D,g,B.$}
+\vspace{6mm}
+\begin{center}{\large equivalent form: \(H_{gD}\stackrel{\mathrm d}{=}gH_D\)}\end{center}
+\speaker{2 minutes}{Give the measure-level definition if the distinction between equality of outputs and equality in law arises.}{Define the transformed set \(gB\), then read the kernel identity. Relate it to the random-rule equality in law used in the main slides.}{The theorem applies to randomized learners without fixing a particular coupling.}
+\end{frame}
+
+\begin{frame}{The general target-specific bound}
+For every transformation producing a distinct rule, define
+\[
+ \alpha_g(h^\star):=\P\bigl(h^\star(X)\ne(gh^\star)(X)\bigr).
+\]
+Define the smallest nontrivial orbit disagreement by
+\[
+ \Delta_{\rho,G}(h^\star)
+ :=\inf_{g:\,gh^\star\ne h^\star}\alpha_g(h^\star).
+\]
+\vspace{4mm}
+\keyformula{$\displaystyle
+ \phi_n(h^\star)
+ \ge\frac12\bigl(1-\Delta_{\rho,G}(h^\star)\bigr)^n.$}
+\begin{center}{\small the restriction \(gh^\star\ne h^\star\) removes the target's stabilizer}\end{center}
+\speaker{3 minutes}{State the orbit-infimum version after the one-transformation theorem is understood.}{Define \(\alpha_g\), then take the infimum only over transformations that create a distinct rule. Explain why stabilizer elements contain no alternative target.}{The main proof needs only one useful transformation; the infimum gives the strongest bound available from the symmetry group.}
+\end{frame}
+
+\begin{frame}{Comparison arithmetic}
+For independent uniform \(L,R\in\{0,\ldots,2^m-1\}\),
+\[
+ \P(L=R)=\frac{2^m}{2^{2m}}=2^{-m}.
+\]
+Exchangeability gives
+\[
+ \P(L>R)=\P(R>L)=\frac{1-2^{-m}}{2}.
+\]
+Therefore
+\[
+ \P(h_{\ge}(X)=1)=\frac12+2^{-m-1},
+ \qquad
+ \P(h_{>}(X)=1)=\frac12-2^{-m-1}.
+\]
+\speaker{2 minutes}{Supply the exact label-balance calculation.}{Count ties first. Exchangeability splits the remaining probability equally between the two strict inequalities. Add ties to the positive class for \(h_{\ge}\).}{Both labels are nearly balanced; the exact-learning obstruction is concentrated on ties.}
+\end{frame}
+
+\end{document}
