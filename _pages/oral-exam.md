@@ -7,6 +7,8 @@ permalink: /oral-exam/
 
 # Final oral examination question pool
 
+**Printable version:** [Download the PDF]({{ '/documents/exams/final-oral-exam-question-pool.pdf' | relative_url }}).
+
 The preparation and examination rules are stated in the
 [course syllabus]({% link _pages/syllabus.md %}). Prepare an initial board presentation of about
 12--15 minutes. Each question asks for one central mathematical task, not for
