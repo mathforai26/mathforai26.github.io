@@ -1663,5 +1663,122 @@
     "number": 4,
     "file": "l22-max-margin-teaching.tex",
     "reference_lectures": [10]
+  },
+  {
+    "id": "l23-schedule-coupling",
+    "lecture": 23,
+    "number": 1,
+    "file": "l23-schedule-coupling.tex"
+  },
+  {
+    "id": "l23-regression-risk",
+    "lecture": 23,
+    "number": 2,
+    "file": "l23-regression-risk.tex"
+  },
+  {
+    "id": "l23-multiple-corruptions",
+    "lecture": 23,
+    "number": 3,
+    "file": "l23-multiple-corruptions.tex"
+  },
+  {
+    "id": "l23-score-identification",
+    "lecture": 23,
+    "number": 4,
+    "file": "l23-score-identification.tex"
+  },
+  {
+    "id": "l23-two-point-score",
+    "lecture": 23,
+    "number": 5,
+    "file": "l23-two-point-score.tex"
+  },
+  {
+    "id": "l23-gaussian-conditioning",
+    "lecture": 23,
+    "number": 6,
+    "file": "l23-gaussian-conditioning.tex"
+  },
+  {
+    "id": "l23-wasserstein-couplings",
+    "lecture": 23,
+    "number": 7,
+    "file": "l23-wasserstein-couplings.tex",
+    "reference_lectures": [4]
+  },
+  {
+    "id": "l23-distance-comparisons",
+    "lecture": 23,
+    "number": 8,
+    "file": "l23-distance-comparisons.tex",
+    "reference_lectures": [4]
+  },
+  {
+    "id": "l24-density-jacobian",
+    "lecture": 24,
+    "number": 1,
+    "file": "l24-density-jacobian.tex"
+  },
+  {
+    "id": "l24-ou-stationary",
+    "lecture": 24,
+    "number": 2,
+    "file": "l24-ou-stationary.tex"
+  },
+  {
+    "id": "l24-gaussian-reverse",
+    "lecture": 24,
+    "number": 3,
+    "file": "l24-gaussian-reverse.tex"
+  },
+  {
+    "id": "l24-path-kl",
+    "lecture": 24,
+    "number": 4,
+    "file": "l24-path-kl.tex"
+  },
+  {
+    "id": "l24-flow-couplings",
+    "lecture": 24,
+    "number": 5,
+    "file": "l24-flow-couplings.tex"
+  },
+  {
+    "id": "l24-classifier-free-guidance",
+    "lecture": 24,
+    "number": 6,
+    "file": "l24-classifier-free-guidance.tex"
+  },
+  {
+    "id": "l25-work-depth",
+    "lecture": 25,
+    "number": 1,
+    "file": "l25-work-depth.tex",
+    "reference_lectures": [1]
+  },
+  {
+    "id": "l25-matrix-backprop",
+    "lecture": 25,
+    "number": 2,
+    "file": "l25-matrix-backprop.tex"
+  },
+  {
+    "id": "l25-roofline",
+    "lecture": 25,
+    "number": 3,
+    "file": "l25-roofline.tex"
+  },
+  {
+    "id": "l25-online-softmax",
+    "lecture": 25,
+    "number": 4,
+    "file": "l25-online-softmax.tex"
+  },
+  {
+    "id": "l25-checkpointing",
+    "lecture": 25,
+    "number": 5,
+    "file": "l25-checkpointing.tex"
   }
 ]

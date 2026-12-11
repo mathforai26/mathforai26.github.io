@@ -1,0 +1,39 @@
+\begin{exercisechunk}
+\item \textbf{One or several noise levels per clean example.}\suppmark
+\label[exercise]{ex:l23-multiple-corruptions}
+\exerciseprofile{2}{2}{3}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Use total covariance to compare two unbiased minibatch constructions.}
+Let $G=g(X,J,Z)\in\mathbb R^p$ be an unbiased stochastic gradient with finite
+second moment. Define
+\[
+ m(X)=\mathbb E[G\mid X],
+ \qquad V(X)=\operatorname{Cov}(G\mid X).
+\]
+\begin{enumerate}[(a)]
+\item Let $G_1,\ldots,G_r$ use the same clean example $X$ and conditionally
+independent pairs $(J_i,Z_i)$. Prove
+\[
+ \operatorname{Cov}\left(\frac1r\sum_{i=1}^rG_i\right)
+ =\operatorname{Cov}(m(X))+\frac1r\mathbb E[V(X)].
+\]
+\item Let $\widetilde G_1,\ldots,\widetilde G_r$ use independent clean
+examples as well as independent noise levels and Gaussian vectors. Prove
+\[
+ \operatorname{Cov}\left(\frac1r\sum_{i=1}^r\widetilde G_i\right)
+ =\frac1r\operatorname{Cov}(m(X))+
+  \frac1r\mathbb E[V(X)].
+\]
+\item Suppose that either construction costs $r$ network evaluations. Determine
+which construction has the smaller covariance in the positive-semidefinite order.
+When can several corruptions of one example nevertheless be a sensible
+implementation choice?
+\item Suppose the clean-example cost is $c_X$ and each additional corruption
+and network evaluation costs $c_G$. Give the total cost of the two
+constructions. Explain how a large value of $c_X/c_G$ can change the practical
+choice without changing either covariance identity.
+\end{enumerate}
+\begin{hints}
+Condition on $X$ in part (a). Apply the law of total covariance after taking
+the average.
+\end{hints}
+\end{exercisechunk}

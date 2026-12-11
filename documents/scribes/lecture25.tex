@@ -1,0 +1,3322 @@
+\documentclass[11pt,twoside]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[inline,shortlabels]{enumitem}
+\usepackage{xcolor}
+\usepackage{array,booktabs,needspace}
+\usepackage{placeins}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,decorations.pathreplacing,fit,positioning}
+\usepackage{../misc_files/course-definition-boxes}
+\usepackage{microtype}
+
+% Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
+\newcommand{\lecturerevised}{2026-12-08 21:26 UTC-06:00}
+\usepackage{eso-pic}
+\AddToShipoutPictureBG{%
+  \AtPageLowerLeft{%
+    \put(\LenToUnit{0.5\paperwidth},\LenToUnit{0.5in}){%
+      \makebox(0,0){\normalfont\footnotesize\color{black!60}Last revised: \lecturerevised}%
+    }%
+  }%
+}
+
+\usepackage[square,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,
+  urlcolor=blue!60!black,citecolor=blue!60!black]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+\crefname{exercise}{Exercise}{Exercises}
+\Crefname{exercise}{Exercise}{Exercises}
+\usepackage{../exercises/course-exercises}
+
+\usepackage{enotez}
+\DeclareInstance{enotez-list}{lecture}{list}{format=\normalsize,number={#1.}}
+\setenotez{list-name=Endnotes,list-style=lecture,backref=true}
+\crefname{endnote}{Endnote}{Endnotes}
+\Crefname{endnote}{Endnote}{Endnotes}
+
+\definecolor{courseblue}{HTML}{17365D}
+\definecolor{diagramblue}{HTML}{DCE9F5}
+\definecolor{diagramgray}{HTML}{F1F3F5}
+\definecolor{diagramorange}{HTML}{F6E6CF}
+\definecolor{signalred}{HTML}{A53232}
+\newcommand{\E}{\mathbb E}
+\newcommand{\I}{\mathbb I}
+\renewcommand{\P}{\mathbb P}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Law}{\mathcal L}
+\newcommand{\KL}{D}
+\newcommand{\TV}{\mathrm{TV}}
+\makeatletter
+\@for\@letter:=A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z\do{%
+  \expandafter\edef\csname c\@letter\endcsname{\noexpand\mathcal{\@letter}}}
+\makeatother
+\newcommand{\lecturenumber}{25}
+\newcommand{\suppmark}{\texorpdfstring{\textsuperscript{*}}{*}}
+\DeclareMathOperator{\softmax}{softmax}
+\DeclareMathOperator{\diag}{diag}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\surroundwithmdframed[
+  linecolor=black!55,
+  backgroundcolor=diagramgray,
+  linewidth=1pt,
+  topline=false,
+  rightline=false,
+  bottomline=false,
+  innerleftmargin=9pt,
+  innerrightmargin=7pt,
+  innertopmargin=6pt,
+  innerbottommargin=6pt,
+  skipabove=0.75\baselineskip,
+  skipbelow=0.75\baselineskip
+]{remark}
+
+\renewcommand{\thepage}{\lecturenumber--\arabic{page}}
+\renewcommand{\thesection}{\lecturenumber.\arabic{section}}
+\renewcommand{\theequation}{\lecturenumber.\arabic{equation}}
+
+\pagestyle{myheadings}
+\markboth{Lecture \lecturenumber: Transformer training on accelerators}
+{Lecture \lecturenumber: Transformer training on accelerators}
+\hypersetup{pdftitle={Lecture 25: Transformer training on accelerators},
+  pdfauthor={Csaba Szepesvari}}
+
+\begin{document}
+\raggedbottom
+
+\begin{center}
+\fcolorbox{courseblue}{white}{%
+\begin{minipage}{0.92\textwidth}
+\vspace{1mm}
+\textbf{CMPUT 654: Mathematical Foundations of Modern AI Systems}
+\hfill Fall 2026
+
+\vspace{3mm}
+\begin{center}
+{\Large\bfseries Lecture \lecturenumber: Transformer training on accelerators}
+
+\vspace{1mm}
+December 3, 2026
+\end{center}
+
+\vspace{2mm}
+\textit{Lecturer: Csaba Szepesv\'ari}
+\hfill
+\textit{Notes prepared by: Csaba Szepesv\'ari}
+\vspace{1mm}
+\end{minipage}}
+\end{center}
+
+Parallel hardware is a significant contributor to the rapid advance of AI
+systems: large computations become feasible when many operations can be
+performed at once. This lecture is an introduction to accelerators.
+What does the machine provide, and how do we express and schedule a
+computation to use it? The main application is transformer training.
+Attention exposes parallel work across supplied token positions, and teacher
+forcing makes those inputs available during pretraining. We will see why
+backpropagation preserves that advantage and why independent training
+examples provide another source of parallelism.
+
+\noindent\textbf{Reading guide.}
+The development follows the classroom order: the machine, straight-line
+programs and graphs, matrix--vector multiplication, forward sequence
+computation, generation, training, and data parallelism. The prerequisites
+are elementary linear algebra, the chain rule, and the transformer and
+teacher-forcing material from Lecture~1. Sections marked \suppmark{} were
+not covered in class; they retain the further examples, derivations, and
+systems material at the points where they apply.
+
+\section{What is an accelerator?}
+\label{sec:accelerators}
+
+An \emph{accelerator} is a processor designed to perform many numerical
+operations concurrently. To use an accelerator, we must specify both the
+computation and a parallel program that assigns operations and data to the
+machine. We begin with a deliberately simple machine on which those choices
+are explicit.
+
+\subsection{Memory, arithmetic units, and instructions}
+
+The abstract machine has three parts:
+\begin{itemize}[leftmargin=*]
+\item \emph{Slow memory} holds the supplied data and the results that must be
+retained after the computation.
+\item \emph{Fast memory} is a shared, addressable array with capacity $M$ bytes.
+An address specifies where a value is stored.
+\item $p$ \emph{arithmetic units} read operands from fast memory, perform
+arithmetic, and write their results back to fast memory.
+\end{itemize}
+A byte consists of eight bits. A floating-point number, or \emph{float},
+occupies several bytes; for example, a 32-bit float occupies four bytes.
+Write $s$ for the number of bytes per scalar in the chosen numerical format.
+Some hardware supports several formats, so precision affects both how many
+values fit in memory and how much arithmetic can be performed per second.
+
+Let $\mathcal O$ be the machine's set of primitive operations. An operation
+$f\in\mathcal O$ with $k$ inputs has type $f:\R^k\to\R$ in our real-arithmetic
+model. Examples are $\mathrm{ADD}(a,b)=a+b$ and
+$\mathrm{MUL}(a,b)=ab$. At one arithmetic step, an instruction has the form
+\[
+ \bigl(j,f;r_1,\ldots,r_k\longrightarrow r_{\rm out}\bigr).
+\]
+The instruction tells unit $j$ to read fast-memory addresses
+$r_1,\ldots,r_k$, apply $f$, and write the result at $r_{\rm out}$.
+Reads occur before writes, so an output may overwrite an operand after its
+last use. Concurrent instructions may read the same location, but write to
+distinct locations. Each unit executes at most one primitive per arithmetic
+step; fast memory is assumed able to serve all scheduled accesses.
+
+Two rates connect the machine to elapsed time. The slow--fast link transfers
+at most $B$ bytes per second, and all arithmetic units together perform at
+most $R$ floating-point operations per second. Thus $p$ counts units, $M$
+counts bytes, and $B$ and $R$ are rates. An arithmetic step is an abstract
+unit of time; its duration in seconds depends on the hardware and operations.
+
+\subsection{The compute cycle and the schedule}
+
+A simple execution repeatedly performs two phases:
+\[
+ \text{transfer operands into fast memory}
+ \ \longrightarrow\
+ \text{execute ready arithmetic instructions}
+ \ \longrightarrow\
+ \text{repeat}.
+\]
+A transfer phase may also write results to slow memory or free locations for
+new operands. Operands already present in fast memory need not be transferred
+again. The final results are copied back when required.
+
+A \emph{schedule} is the parallel program: it specifies which values to
+transfer, their addresses, and which unit executes which instruction at each
+step. The choices for one step configure the abstract machine for that step.
+The shared memory has no fixed assignment of locations to arithmetic units;
+the addresses in an instruction specify what that unit reads and writes.
+\begin{figure}[htbp]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}[
+  >=Latex,
+  membox/.style={draw=black!70,rounded corners=3pt,align=center,
+    minimum width=25mm,minimum height=18mm,font=\small},
+  unit/.style={draw=black!70,rounded corners=2pt,fill=diagramorange,
+    minimum width=19mm,minimum height=8mm,font=\small},
+  control/.style={draw=black!70,rounded corners=2pt,fill=diagramgray,
+    minimum width=43mm,minimum height=10mm,font=\small,align=center},
+  flow/.style={<->,very thick},
+  note/.style={font=\scriptsize,align=center}
+]
+  \node[membox,fill=diagramgray] (slow) at (1.3,0)
+    {slow memory\\addressed bytes};
+  \node[membox,fill=diagramblue,minimum width=31mm] (fast) at (6.0,0)
+    {shared fast memory\\addresses $r$\\capacity $M$ bytes};
+
+  \node[unit] (u1) at (10.9,0.55) {unit $1$};
+  \node[unit] (u2) at (13.1,0.55) {unit $2$};
+  \node[unit] (udots) at (10.9,-0.55) {$\cdots$};
+  \node[unit] (up) at (13.1,-0.55) {unit $p$};
+  \node[draw=black!60,dashed,rounded corners=3pt,
+    fit=(u1)(u2)(udots)(up),inner sep=3mm] (units) {};
+  \node[control] (schedule) at (12.0,2.15)
+    {schedule entry at time $\tau$\\
+     $j:(f;r_1,\ldots,r_k\to r_{\rm out})$};
+  \draw[->,very thick,black!60] (schedule.south)--(units.north);
+  \node[note,below=1mm of units]
+    {$p$ arithmetic units; aggregate peak rate $R$ flop/s};
+
+  \draw[flow,courseblue] (slow.east)--node[above,note,fill=white,inner sep=1pt]
+    {$B$ bytes/s} (fast.west);
+  \draw[flow,black!60] (fast.east)--node[above,note,fill=white,inner sep=1pt]
+    {read $r_1,\ldots,r_k$} node[below,note,fill=white,inner sep=1pt]
+    {write $r_{\rm out}$} (units.west);
+\end{tikzpicture}%
+}
+\caption{The addressed shared-memory abstraction. A schedule entry names an
+arithmetic unit, a primitive operation, its input addresses, and its output
+address. The unit reads and writes the shared fast-memory array at those
+addresses. The slow--fast link has bandwidth $B$.}
+\label{fig:accelerator-model}
+\end{figure}
+\FloatBarrier
+
+
+\subsection{Relation to actual hardware\suppmark}
+
+A GPU or TPU contains arithmetic circuits, registers, and several larger
+storage areas. A \emph{register} is a small storage location near an arithmetic
+circuit. \emph{Device memory} has much greater capacity than on-chip storage.
+Our model selects one boundary between a larger, slower memory and a smaller,
+faster memory. The parameters $M$ and $B$ refer to that boundary.
+
+A \emph{kernel} is a program that runs on the accelerator. A \emph{compiler}
+translates the program into instructions. Tensor indices in the kernel
+determine logical addresses; the compiler and hardware arrange the loads,
+arithmetic, and stores. A vector or matrix instruction can perform many of
+the scalar operations counted by our model.
+\Needspace{18\baselineskip}
+\begin{remark}[Restrictions imposed by a real accelerator]
+\label{rem:real-accelerator-restrictions}
+The addressed instruction just introduced is an abstract instruction, not a
+literal GPU or TPU instruction. A real program launches many instances of a
+kernel, with each instance working on a different part of the data. The
+hardware chooses which physical arithmetic circuits execute those instances.
+The hardware also executes operations in fixed-size groups rather than
+scheduling every scalar operation independently.
+
+Several additional rules constrain those groups. A matrix-multiply circuit
+may accept only array blocks of certain shapes and numbers stored in certain
+formats, such as 16-bit floating point. The \emph{layout} of an array is the
+order in which its entries are stored in memory. Memory transfers are fastest
+when operations in one group request entries stored near one another. Each
+group has a limited amount of nearby storage, and groups can exchange results
+or wait for one another only at permitted synchronization points.
+
+The abstract model ignores these restrictions. The model permits any primitive
+operation whose inputs have already been computed to use any arithmetic unit,
+and it assumes that fast memory can supply every operand requested in one
+abstract time step. The idealization is useful for lower bounds---execution
+times that no implementation can beat---and for comparisons: any real
+execution must still perform the required work, respect the graph
+dependencies, and move the required data. Later sections include array blocks,
+called \emph{tiles}, and finite fast-memory capacity when those constraints
+affect the resource counts. Exact instruction shapes and layouts remain
+outside the lecture.
+\end{remark}
+
+
+\section{From a program to a computation graph}
+\label{sec:programs}
+
+The machine executes primitive operations. A computation must therefore be
+expressed in terms of those operations before we can schedule it. The
+expression and its evaluation order are separate choices.
+
+\subsection{Straight-line programs and circuits}
+
+Suppose the required output is $z=(a+b)(c+d)$, where $a,b,c,d$ are supplied
+numbers. A machine with only $\mathrm{ADD}$ and $\mathrm{MUL}$ cannot evaluate
+the entire expression in one instruction. It can execute the three assignments
+\begin{equation}
+ u=a+b,\qquad v=c+d,\qquad z=uv.
+ \label{eq:schedule-example}
+\end{equation}
+Here $a,b,c,d$ name the supplied data; $u,v,z$ name computed values.
+A \emph{straight-line program} is a finite sequence of assignments with no
+branches or loops. Each right-hand side applies an allowed operation to
+supplied or previously computed values. The equations above are also
+\emph{computation equations}: each left-hand name is bound to the value
+produced by its right-hand side.
+
+The assignments for $u$ and $v$ can occur in either order. A
+\emph{computation graph}, also called a \emph{circuit}, records exactly the
+dependencies without choosing between these orders. The graph is directed
+and acyclic. Its source nodes hold supplied values; each remaining node
+applies an operation to its parents' values. An edge means that the
+destination reads the value produced at the source. A \emph{topological
+ordering} places every parent before its children; such an ordering gives a
+straight-line program for the graph.
+
+In our diagrams, capsules denote sources and rectangles denote computed
+values. A rectangle labeled $u=a+b$ represents an $\mathrm{ADD}$ operation;
+the label also records its inputs and the name of its output. Orange capsules
+will distinguish parameter sources from other supplied data.
+
+\subsection{Work, span, and parallel execution}
+
+Fix the primitive operations used by the graph. Its \emph{work} $\mathsf W$
+is the total number of operation nodes. Its \emph{span} $\mathsf D$ is the
+number of operation nodes on a longest directed path. Supplied source values
+are not counted as operations. For \cref{eq:schedule-example},
+\[
+ \mathsf W=3,\qquad \mathsf D=2.
+\]
+There are three instructions, but every dependency path contains at most one
+addition followed by the multiplication.
+
+Span limits parallelism immediately: operations on a directed path must run
+in order, regardless of how many units are available. Small span therefore
+permits more parallel execution. With all operands available and enough
+units, all operations at one dependency level can execute concurrently.
+On a finite machine, the number of ready operations and the supply of
+operands also constrain the schedule.
+\begin{figure}[H]
+\centering
+\resizebox{0.86\textwidth}{!}{%
+\begin{tikzpicture}[
+  >=Latex,
+  source/.style={draw=black!60,rounded corners=3.5mm,fill=diagramgray,
+    minimum width=8mm,minimum height=7mm,font=\small},
+  computed/.style={draw=courseblue,rounded corners=0.8pt,fill=diagramblue,
+    minimum width=21mm,minimum height=9mm,font=\small},
+  flow/.style={->,black!60,thick},
+  title/.style={font=\bfseries\small},
+  cell/.style={font=\small,align=center}
+]
+  \node[title] at (2.3,2.05) {Computation graph};
+  \node[source] (a) at (0,1.35) {$a$};
+  \node[source] (b) at (0,0.45) {$b$};
+  \node[source] (c) at (0,-0.45) {$c$};
+  \node[source] (d) at (0,-1.35) {$d$};
+  \node[computed] (u) at (2.2,0.9) {$u=a+b$};
+  \node[computed] (v) at (2.2,-0.9) {$v=c+d$};
+  \node[computed] (z) at (4.65,0) {$z=uv$};
+  \draw[flow] (a)--(u); \draw[flow] (b)--(u);
+  \draw[flow] (c)--(v); \draw[flow] (d)--(v);
+  \draw[flow] (u)--(z); \draw[flow] (v)--(z);
+  \node[cell] at (2.3,-2.0) {$\mathsf W=3,\quad\mathsf D=2$};
+
+  \node[title] at (9.15,2.05) {Two-unit schedule};
+  \draw[black!65] (7.0,1.15) rectangle (11.95,-1.25);
+  \draw[black!65] (8.0,1.15)--(8.0,-1.25);
+  \draw[black!65] (9.95,1.15)--(9.95,-1.25);
+  \draw[black!65] (7.0,0.35)--(11.95,0.35);
+  \draw[black!65] (7.0,-0.45)--(11.95,-0.45);
+  \node[cell] at (7.5,0.75) {unit};
+  \node[cell] at (8.975,0.75) {step 1};
+  \node[cell] at (10.95,0.75) {step 2};
+  \node[cell] at (7.5,-0.05) {$1$};
+  \node[cell] at (7.5,-0.85) {$2$};
+  \node[cell,fill=diagramblue] at (8.975,-0.05) {$u=a+b$};
+  \node[cell,fill=diagramblue] at (8.975,-0.85) {$v=c+d$};
+  \node[cell,fill=diagramorange] at (10.95,-0.05) {$z=uv$};
+  \node[cell] at (10.95,-0.85) {idle};
+  \node[cell] at (9.5,-2.0) {$T_2=2$};
+\end{tikzpicture}%
+}
+\caption{A computation graph and a valid schedule. Assuming that the inputs
+are already in fast memory, two units finish the three operations in two time
+steps. The graph permits the two additions to run concurrently and requires
+the multiplication to run afterward. \Cref{fig:memory-schedule} supplies the
+corresponding loads and store.}
+\label{fig:graph-schedule}
+\end{figure}
+\FloatBarrier
+
+
+An \emph{execution schedule} assigns each operation to a unit and a time
+step. An operation is \emph{ready} when its predecessors have finished.
+Let $T_p$ be the number of arithmetic steps used on $p$ units.
+\begin{proposition}[Work--span lower bound]
+\label{prop:work-span}
+Every execution of a computation graph with work $\mathsf W$ and span
+$\mathsf D$ satisfies
+\begin{equation}
+ T_p\ge
+ \max\left\{\frac{\mathsf W}{p},\mathsf D\right\}.
+ \label{eq:work-span}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+At most $p$ primitive operations can be completed in one time step, so
+$T_p\ge\mathsf W/p$. Every operation on a directed path must wait for its
+predecessor on that path, so a path of length $\mathsf D$ requires at least
+$\mathsf D$ time steps.
+\end{proof}
+
+The example in \cref{fig:graph-schedule} attains the bound:
+$T_2=2=\max\{\lceil3/2\rceil,2\}$. More arithmetic units cannot reduce the
+two-step dependency path.
+
+
+A function can have several computation graphs. For example, successive
+addition and a balanced addition tree evaluate the same real sum but impose
+different dependencies. We seek a graph and schedule that fit the machine,
+not just a short formula for the output.
+
+\subsection{Memory schedules and physical time}
+
+A \emph{memory schedule} specifies when values cross the slow--fast boundary,
+where they reside in fast memory, and when their locations may be reused.
+Write $\mathsf S$ for peak live storage in bytes, and $\mathsf Q$ for bytes
+transferred across that boundary. A value is \emph{live} from its production
+until its last use. Internal fast-memory accesses do not count toward
+$\mathsf Q$. Sans-serif letters distinguish these resource counts from
+matrices such as $W$ and $Q$ used later.
+
+\Cref{fig:memory-schedule} gives one memory schedule for the same graph.
+Suppose each scalar occupies $s$ bytes and $M\ge 4s$. Name four scalar-sized
+fast-memory locations $1,2,3,4$ and load $a,b,c,d$ into them, respectively.
+At the first time step, issue
+$(1,\mathrm{ADD};1,2\to1)$ and $(2,\mathrm{ADD};3,4\to3)$.
+The two instructions overwrite inputs after their final reads, leaving
+$u$ at location $1$ and $v$ at location $3$. At the second time step, issue
+$(1,\mathrm{MUL};1,3\to1)$, leaving $z$ at location $1$. Finally, store
+location $1$ in slow memory. The two transfers move $\mathsf Q=5s$ bytes.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+  >=Latex,
+  state/.style={draw=black!70,rounded corners=3pt,align=center,
+    minimum width=24mm,minimum height=13mm,font=\small},
+  transfer/.style={->,very thick,courseblue},
+  compute/.style={->,very thick,black!60},
+  note/.style={font=\scriptsize,align=center}
+]
+  \node[state,fill=diagramgray] (slowin) at (0,0)
+    {slow memory\\$a,b,c,d$};
+  \node[state,fill=diagramblue] (fastin) at (3.15,0)
+    {fast memory\\$1{:}a,\ 2{:}b,\ 3{:}c,\ 4{:}d$};
+  \node[state,fill=diagramblue] (fastuv) at (6.30,0)
+    {fast memory\\$1{:}u,\ 3{:}v$};
+  \node[state,fill=diagramblue] (fastz) at (9.45,0)
+    {fast memory\\$1{:}z$};
+  \node[state,fill=diagramgray] (slowout) at (12.60,0)
+    {slow memory\\$z$};
+
+  \draw[transfer] (slowin)--(fastin);
+  \draw[compute] (fastin)--(fastuv);
+  \draw[compute] (fastuv)--(fastz);
+  \draw[transfer] (fastz)--(slowout);
+  \node[note,above=3mm of fastin] {load\\$4s$ bytes};
+  \node[note,above=3mm of fastuv] {step 1\\form $u,v$};
+  \node[note,above=3mm of fastz] {step 2\\form $z$};
+  \node[note,above=3mm of slowout] {store\\$s$ bytes};
+\end{tikzpicture}%
+}
+\caption{One memory schedule for \cref{eq:schedule-example}. Each fast-memory
+box lists location--value pairs retained after the indicated phase. Blue
+arrows cross the selected memory boundary and therefore contribute to
+$\mathsf Q$; gray arrows execute addressed arithmetic instructions using
+values already in fast memory.}
+\label{fig:memory-schedule}
+\end{figure}
+\FloatBarrier
+
+
+The physical rates give a second lower bound. Let $F$ count floating-point
+operations in an execution. The counts $F$ and $\mathsf W$ agree when each
+chosen primitive is one floating-point operation.
+\begin{proposition}[Compute--bandwidth lower bound]
+\label{prop:throughput-bound}
+If an execution performs $F$ floating-point operations and transfers
+$\mathsf Q$ bytes between slow and fast memory, then its elapsed time $t$
+satisfies
+\begin{equation}
+ t\ge
+ \max\left\{\frac{F}{R},\frac{\mathsf Q}{B}\right\}.
+ \label{eq:throughput-bound}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+The arithmetic units can perform at most $Rt$ floating-point operations in
+$t$ seconds, so $F\le Rt$. The memory interface can transfer at most $Bt$
+bytes in the same time, so $\mathsf Q\le Bt$. Rearranging both inequalities
+gives \cref{eq:throughput-bound}.
+\end{proof}
+
+The maximum in \cref{eq:throughput-bound} permits arithmetic and data transfer
+to overlap perfectly. Any execution still needs enough time for each resource
+separately. When $\mathsf S\le M$, every live value can in principle remain in
+fast memory. When $\mathsf S>M$, a schedule must decide which values to retain,
+move, or recompute; those decisions determine $\mathsf Q$ and may also change
+$F$.
+
+
+The two bounds answer different questions. Work and span measure arithmetic
+steps and dependency constraints. The rate bound measures seconds and
+includes data movement. Neither a small span nor a high arithmetic rate
+eliminates the need to supply operands.
+
+\subsection{The same graph with less fast memory\suppmark}
+\label{sec:small-memory-example}
+
+The graph for $z=(a+b)(c+d)$ already shows why memory capacity matters.
+Assume two arithmetic units, $s$ bytes per scalar, inputs initially in slow
+memory, and an output required in slow memory. Overwrite a location only
+after its old value's final read. The following are valid schedules:
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lccc}
+\toprule
+Fast-memory slots & Arithmetic order & Arithmetic steps & Traffic\\
+\midrule
+$4$ & $u,v$ together; then $z$ & $2$ & $5s$\\
+$3$ & $u$; then $v$; then $z$ & $3$ & $5s$\\
+$2$ & $u$; store $u$; $v$; reload $u$; $z$ & $3$ & $7s$\\
+\bottomrule
+\end{tabular}
+\end{center}
+With three slots, first load $a,b$ and form $u$. Retain $u$, load $c,d$
+into the other slots, and form $v$. The final multiplication can then read
+$u,v$. With two slots, $c,d$ occupy both slots while $v$ is formed, so save
+$u$ in slow memory and reload it afterward. That extra store and load add
+$2s$ bytes of traffic.
+
+The arithmetic graph still has $\mathsf W=3$ and $\mathsf D=2$.
+Memory constrains its execution: the two additions cannot run together in
+these smaller memories. A graph of the complete program would add load and
+store nodes and the ordering needed before reusing each memory location.
+For larger sums, we can also change the arithmetic graph itself, using
+shorter-lived partial sums; \cref{sec:matvec} gives the relevant reduction.
+
+\section{Matrix--vector multiplication}
+\label{sec:matvec}
+
+Matrix--vector multiplication gives a useful test of the graph model. The
+two questions are: how many operations are required, and which operations
+must wait for others? The distinction between different output coordinates
+and the reduction within one coordinate will reappear in attention.
+
+\begin{example}[Dense matrix--vector multiplication]
+\label{ex:matvec-resource-bounds}
+Let $A\in\R^{m\times d}$ and $x\in\R^d$, and compute $y=Ax$ by
+\begin{equation}
+ y_i=\sum_{k=1}^d A_{ik}x_k,
+ \qquad i\in[m].
+ \label{eq:matvec-coordinates}
+\end{equation}
+The $m$ output coordinates have no dependencies on one another. Each
+coordinate requires a dot product of length $d$, and all $m$ dot products
+may run concurrently. For $d=4$, one row can be computed in three levels:
+\begin{equation}
+\begin{array}{ccl}
+\text{level 1:}&q_k=A_{ik}x_k,\quad k\in[4],
+   &\text{four independent multiplications},\\
+\text{level 2:}&r_1=q_1+q_2,\quad r_2=q_3+q_4,
+   &\text{two independent additions},\\
+\text{level 3:}&y_i=r_1+r_2,
+   &\text{one addition}.
+\end{array}
+\label{eq:matvec-four-schedule}
+\end{equation}
+The two addition levels in \cref{eq:matvec-four-schedule} form a \emph{sum
+reduction}. A \emph{reduction} combines a collection of values into one value
+by repeatedly applying a binary operation; a sum reduction uses addition. A
+\emph{balanced binary reduction tree} applies the operation to disjoint pairs
+at each level, so all additions within one level are independent. A balanced
+tree with $d$ input values has $d-1$ addition nodes and
+$\lceil\log_2 d\rceil$ addition levels.\endnote{Exact real addition is
+associative, so every addition tree gives the same sum. Floating-point
+addition is not exactly associative, so changing the tree can change the
+rounded result. The operation counts and dependency depth here refer to the
+chosen tree.}
+
+\Cref{fig:matvec-reduction-tree} is an operation graph: its nodes display the
+primitive arithmetic operations whose count defines the work. The
+neural-network figures below instead label the values produced by their nodes.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  product/.style={draw,rounded corners=1.5pt,fill=diagramblue,
+    minimum width=1.45cm,minimum height=0.62cm,inner sep=1pt,
+    font=\scriptsize},
+  addition/.style={draw,circle,fill=diagramorange,
+    minimum size=0.62cm,inner sep=0pt,font=\small},
+  dep/.style={-{Stealth[length=1.7mm]},thick,draw=black!60},
+  level/.style={font=\scriptsize,anchor=e,text=black!70}
+]
+\node[level] at (-6.55,0) {level 1: multiply};
+\node[level] at (-6.55,1.15) {level 2: add pairs};
+\node[level] at (-6.55,2.30) {level 3: add pair sums};
+
+\node[font=\small\bfseries] at (-3.30,2.95) {row 1: output $y_1$};
+\node[product] (p11) at (-5.55,0) {$A_{11}\!\times\!x_1$};
+\node[product] (p12) at (-4.05,0) {$A_{12}\!\times\!x_2$};
+\node[product] (p13) at (-2.55,0) {$A_{13}\!\times\!x_3$};
+\node[product] (p14) at (-1.05,0) {$A_{14}\!\times\!x_4$};
+\node[addition] (a11) at (-4.80,1.15) {$+$};
+\node[addition] (a12) at (-1.80,1.15) {$+$};
+\node[addition] (a13) at (-3.30,2.30) {$+$};
+\draw[dep] (p11) -- (a11);
+\draw[dep] (p12) -- (a11);
+\draw[dep] (p13) -- (a12);
+\draw[dep] (p14) -- (a12);
+\draw[dep] (a11) -- (a13);
+\draw[dep] (a12) -- (a13);
+
+\node[font=\small\bfseries] at (3.30,2.95) {row 2: output $y_2$};
+\node[product] (p21) at (1.05,0) {$A_{21}\!\times\!x_1$};
+\node[product] (p22) at (2.55,0) {$A_{22}\!\times\!x_2$};
+\node[product] (p23) at (4.05,0) {$A_{23}\!\times\!x_3$};
+\node[product] (p24) at (5.55,0) {$A_{24}\!\times\!x_4$};
+\node[addition] (a21) at (1.80,1.15) {$+$};
+\node[addition] (a22) at (4.80,1.15) {$+$};
+\node[addition] (a23) at (3.30,2.30) {$+$};
+\draw[dep] (p21) -- (a21);
+\draw[dep] (p22) -- (a21);
+\draw[dep] (p23) -- (a22);
+\draw[dep] (p24) -- (a22);
+\draw[dep] (a21) -- (a23);
+\draw[dep] (a22) -- (a23);
+\end{tikzpicture}
+\caption{The operation graph for $m=2$ and $d=4$. Each blue box is a
+multiplication node; its label names both input values. Each orange circle is
+an addition node. Within each row, the two additions at level 2 can run in
+parallel. No operation in one row depends on an operation in the other row, so
+the two reduction trees can also run in parallel.}
+\label{fig:matvec-reduction-tree}
+\end{figure}
+
+\Needspace{10\baselineskip}
+Use one primitive operation for each scalar multiplication and addition.
+\Cref{fig:matvec-reduction-tree} contains eight multiplication nodes and six
+addition nodes, so its work is $\mathsf W=14$. Its longest directed path
+contains one multiplication and two additions, so its span is $\mathsf D=3$.
+For general $m$ and $d$, the $md$ products $A_{ik}x_k$ are mutually
+independent, and each of the $m$ rows requires $d-1$ additions. The resulting
+computation graph has
+\begin{equation}
+ \mathsf W=md+m(d-1)=m(2d-1),
+ \qquad
+ \mathsf D=1+\lceil\log_2 d\rceil.
+ \label{eq:matvec-work-span}
+\end{equation}
+The first time step in the span performs the multiplications, and the
+remaining levels perform the additions. The $m$ reduction trees are
+independent. Substitution into \cref{prop:work-span} gives
+\begin{equation}
+ T_p\ge
+ \max\left\{\frac{m(2d-1)}{p},
+ 1+\lceil\log_2 d\rceil\right\}.
+ \label{eq:matvec-work-span-bound}
+\end{equation}
+The bound displays both sources of parallel time: the arithmetic units must
+perform all $m(2d-1)$ operations, and no number of units can remove the
+addition levels within one dot product.
+The quantity $T_p$ is measured in abstract time steps, not seconds. Converting
+those steps to elapsed time would require a hardware implementation and a
+duration for each scheduled step. The rate calculation below instead uses
+physical rates and is measured in seconds; the two bounds therefore cannot be
+combined numerically.
+
+\end{example}
+
+The output dimension $m$ multiplies the work but does not appear in the span:
+adding rows adds independent dot products. The input dimension $d$ appears
+logarithmically because each dot product uses a balanced sum reduction. We
+will use both observations to analyze attention.
+
+\subsection{Data movement for the same product\suppmark}
+
+Now suppose that every scalar occupies $s$ bytes, $A$ and $x$ initially
+reside in slow memory, and $y$ must be returned to slow memory. Every entry of
+$A$ and $x$ must be read at least once, and every entry of $y$ must be written
+at least once. Hence
+\begin{equation}
+ \mathsf Q\ge \mathsf Q_{\rm compulsory}
+ :=s(md+d+m).
+ \label{eq:matvec-compulsory-traffic}
+\end{equation}
+Here $F=\mathsf W=m(2d-1)$. Substitution into
+\cref{prop:throughput-bound} gives
+\begin{equation}
+t\ge
+ \max\left\{
+ \frac{m(2d-1)}{R},
+ \frac{s(md+d+m)}{B}
+ \right\}.
+ \label{eq:matvec-rate-bound}
+\end{equation}
+\cref{eq:matvec-rate-bound} is a lower bound in seconds, not a
+prediction of the exact runtime. Its bandwidth term uses only the compulsory
+traffic from \cref{eq:matvec-compulsory-traffic}; actual runtime also depends
+on extra transfers, achieved hardware rates, overlap, and fixed overheads.
+The larger term in the bound identifies whether the required arithmetic or
+the compulsory traffic already imposes the larger best-case time.
+
+The full matrix $A$ need not fit in fast memory: its entries can be streamed
+as they are used. For example, after replacing the balanced reduction trees
+by left-to-right accumulations, a schedule can attain the compulsory transfer
+count by retaining either all of $x$ or all output accumulators, together with
+the few scalar values needed for the current operation. The replacement
+preserves the arithmetic count but increases the span of each row. Smaller
+fast memory can force reloads or spills.
+\cref{ex:l25-matvec-memory} derives the traffic of two concrete
+schedules. Matrix--matrix multiplication, studied in \cref{sec:roofline},
+has more opportunities to reuse each loaded entry.
+
+\section{Forward computation: attention and recurrence}
+\label{sec:inference}
+\label{sec:sequence-forward}
+
+The central comparison is now visible: attention combines already available
+position values, whereas a directly unrolled recurrent computation passes a
+state from one position to the next. We first compare forward computations
+on supplied sequences. Training and generation will then differ in which
+inputs are available.
+
+\emph{Inference} means evaluating a neural network on supplied inputs with
+its parameters fixed. Let $\Theta$ be its Euclidean parameter space,
+$\mathcal X$ and $\mathcal Y$ its input and output spaces, and
+$f:\Theta\times\mathcal X\to\mathcal Y$ its map. Inference computes
+\begin{equation}
+ y=f(\theta,x),\qquad \theta\in\Theta,\quad x\in\mathcal X.
+ \label{eq:inference-computation}
+\end{equation}
+Earlier lectures often write $f_\theta(x):=f(\theta,x)$. Here both arguments
+are explicit because both are sources in the computation graph. A vector-
+or matrix-valued box groups scalar operations; opening that box reveals the
+primitive graph needed for a work--span calculation.
+
+\subsection{Two sequence-to-sequence graphs}
+
+Let $\mathcal A$ be a finite token vocabulary and
+$e:\mathcal A\to\R^d$ an embedding map. Suppose all tokens
+$x_1,\ldots,x_T$ are supplied. A transformer begins with
+$h_t^0=e(x_t)$. In one causal layer, the output $h_t^1$ may read
+$h_1^0,\ldots,h_t^0$, but no $h_j^1$ is an input to another output of that
+same layer. All output positions can therefore be computed concurrently
+once their common input layer is available.
+
+A \emph{state-space model} has an internal state and an output map. For
+state width $d$ and output width $r$, write
+\[
+ F:\R^d\times\R^d\to\R^d,\qquad G:\R^d\to\R^r,
+ \qquad h_t=F(h_{t-1},e(x_t)),\quad y_t=G(h_t),
+\]
+with supplied initial state $h_0$. Each state box groups the full internal
+calculation for that step. The directly unrolled graph contains the chain
+$h_0\to h_1\to\cdots\to h_T$.
+
+\Cref{fig:sequence-forward} compares these dependencies. The distinction
+concerns the chosen graphs. Structured state updates may admit a different
+graph with smaller span.\endnote{For affine state updates
+$h_t=A_t h_{t-1}+b_t$ with supplied coefficients, composition of the affine
+maps is associative. A parallel prefix computation can therefore obtain
+prefix compositions in logarithmically many composition stages. The work
+per composition depends on the matrices: diagonal or other structured
+transitions can make this efficient. Thus the direct unrolled-graph bound
+is not a lower bound for every algorithm evaluating every state-space model.}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+ >=Latex,
+ source/.style={draw=black!60,rounded corners=3mm,fill=diagramgray,
+  minimum width=9mm,minimum height=6mm,font=\scriptsize},
+ comp/.style={draw=courseblue,rounded corners=.8pt,fill=diagramblue,
+  minimum width=10mm,minimum height=7mm,font=\scriptsize},
+ edge/.style={->,black!65,line width=.55pt},
+ note/.style={font=\scriptsize,align=center,text=black!75}
+]
+\node[font=\small\bfseries] at (2.1,3.5) {One causal attention layer};
+\node[font=\small\bfseries] at (9.1,3.5) {Direct recurrent evaluation};
+\foreach \i/\xx in {1/0,2/1.4,3/2.8,4/4.2}{
+ \node[source] (x\i) at (\xx,0) {$x_{\i}$};
+ \node[comp] (e\i) at (\xx,1.1) {$h_{\i}^{0}$};
+ \node[comp] (h\i) at (\xx,2.65) {$h_{\i}^{1}$};
+ \draw[edge] (x\i)--(e\i);
+}
+\foreach \i in {1,2,3,4}{
+ \foreach \j in {1,...,\i}{
+  \draw[edge] (e\j.north) to[out=85,in=-95] (h\i.south);
+ }
+}
+\node[note] at (2.1,-.65) {all input positions supplied};
+\node[note] at (2.1,4.1) {no edges between layer outputs};
+\foreach \i/\xx in {1/7,2/8.4,3/9.8,4/11.2}{
+ \node[source] (rx\i) at (\xx,0) {$x_{\i}$};
+ \node[comp] (rh\i) at (\xx,1.35) {$h_{\i}$};
+ \node[comp] (ry\i) at (\xx,2.65) {$y_{\i}$};
+ \draw[edge] (rx\i)--node[right,font=\tiny] {$e$} (rh\i);
+ \draw[edge] (rh\i)--(ry\i);
+}
+\node[source] (hzero) at (5.8,1.35) {$h_0$};
+\draw[edge] (hzero)--(rh1);
+\draw[edge] (rh1)--(rh2);
+\draw[edge] (rh2)--(rh3);
+\draw[edge] (rh3)--(rh4);
+\node[note] at (9.1,-.65) {all input positions supplied};
+\node[note] at (9.1,4.1) {state updates remain ordered};
+\end{tikzpicture}
+\caption{Forward computation with four supplied inputs. Capsules are sources;
+rectangles group computed values. On the left, $h_t^1$ reads earlier-layer
+values, so all four outputs can be computed concurrently. On the right,
+each state requires the preceding state. The embedding calculation is
+included in the input arrow to each recurrent state box. Fixed parameter
+sources are omitted in both panels.}
+\label{fig:sequence-forward}
+\end{figure}
+
+\subsection{Opening an attention box}
+
+For the count, take one head of width $d$. Let
+$W_Q,W_K,W_V\in\R^{d\times d}$ be its parameter matrices and form, at every
+position,
+\[
+ q_t=W_Q^\top h_t^0,\qquad k_t=W_K^\top h_t^0,\qquad
+ v_t=W_V^\top h_t^0.
+\]
+These are independent matrix--vector products: together they have work
+$\Theta(Td^2)$ and span $O(1+\log d)$ by
+\cref{eq:matvec-work-span}. The number of positions multiplies work, not
+span.
+
+Now fix query position $t$. Stack the available keys and values as rows of
+$K_{\le t},V_{\le t}\in\R^{t\times d}$. Its score vector is
+\[
+ s_t=\frac{K_{\le t}q_t}{\sqrt d}\in\R^t.
+\]
+This is the same matrix--vector calculation again: $t$ output coordinates,
+each a length-$d$ dot product. Its work is $\Theta(td)$ and its span is
+$O(1+\log d)$, with no factor $t$.
+
+The vector softmax map $\softmax:\R^t\to\R^t$ gives
+\[
+ (\alpha_t)_j=\frac{\exp((s_t)_j)}
+ {\sum_{k=1}^t\exp((s_t)_k)},\qquad j=1,\ldots,t.
+\]
+All exponentials can be computed in parallel. The denominator is one sum
+reduction, with span $O(1+\log t)$; all divisions can then occur in parallel.
+A numerically stable implementation first subtracts the maximum score,
+another reduction with the same span order. Finally,
+\[
+ o_t=V_{\le t}^{\top}\alpha_t\in\R^d
+\]
+has $d$ independent output coordinates, each a reduction over $t$ values.
+Its work is $\Theta(td)$ and its span is $O(1+\log t)$.
+
+All query positions perform these calculations concurrently. The largest
+reduction has $T$ terms, giving total layer span $O(1+\log d+\log T)$.
+The output projection and the feed-forward network add matrix--vector
+products and coordinatewise maps at each position. Residual additions and
+per-token normalization are also positionwise. In the standard transformer,
+attention is the only operation that mixes activations across positions.
+
+\subsection{Forward work and span}
+
+For a concrete recurrent comparison, let $A,B\in\R^{d\times d}$ be shared
+parameters and let $\phi:\R\to\R$ be a scalar activation applied coordinatewise:
+\begin{equation}
+ h_t=\phi(Ah_{t-1}+Be(x_t)),\qquad t=1,\ldots,T.
+ \label{eq:recurrent-layer}
+\end{equation}
+Every input is available, but computing $h_t$ still requires $h_{t-1}$ in
+this graph. The comparison below counts the layer/state computation; a
+positionwise output map can be appended to either architecture.
+
+\begin{proposition}[Forward work and span]
+\label{prop:forward-layer-work-span}
+Use direct dense products and balanced reductions, and count scalar
+activations as constant-work operations. For one length-$T$ sequence and
+width $d$, the displayed recurrent graph and a full-attention transformer
+layer with feed-forward width $\Theta(d)$ have
+\begin{equation}
+ \begin{array}{l@{\qquad}c@{\qquad}c}
+ &\textnormal{Work }\mathsf W&\textnormal{Span }\mathsf D\\[3pt]
+ \textnormal{Direct recurrent graph}
+ &\Theta(Td^2)&\Theta\bigl(T(1+\log d)\bigr)\\[3pt]
+ \textnormal{One transformer layer}
+ &\Theta(Td^2+T^2d)&O(1+\log d+\log T).
+ \end{array}
+ \label{eq:attention-work}
+\end{equation}
+\end{proposition}
+\begin{proof}
+Each recurrent state uses $\Theta(d^2)$ operations and a path of length
+$\Theta(1+\log d)$ through its dense state update. These paths concatenate
+across the $T$ states. For attention, projections and feed-forward maps
+contribute $\Theta(Td^2)$ work. Scores and weighted sums contribute
+$\sum_{t=1}^T\Theta(td)=\Theta(T^2d)$ work. Their reduction depths add
+across the fixed number of stages inside a layer, while different positions
+run concurrently.
+\end{proof}
+
+For fixed $d$, the span is logarithmic in $T$ for attention and linear in
+$T$ for the direct recurrent graph. This is the accelerator advantage:
+attention exposes more independent work across positions. The advantage
+concerns potential parallelism; the $\Theta(T^2d)$ attention work still has
+to be executed.
+
+Real implementations use parallel reductions, often accumulating several terms
+locally before combining partial sums in parallel. A schedule balances
+parallelism against available units, memory, and transfers. The fully
+expanded balanced tree identifies available parallelism without prescribing
+every hardware instruction.
+
+\subsection{The same operations as matrix products}
+
+Stacking all queries, keys, and values as rows gives
+$Q,K,V\in\R^{T\times d}$. Then all scores form the matrix
+$QK^\top/\sqrt d$, and all weighted outputs form $PV$, where
+$P\in\R^{T\times T}$ contains the masked rowwise softmax weights.
+Projections are matrix products too. Thus the graph calculation leads to
+matrix--matrix multiplication as the main bulk operation.
+\Cref{sec:roofline} studies how these products reuse data.
+
+\section{Autoregressive generation and caching}
+\label{sec:generation}
+
+The forward comparison assumes all sequence inputs are supplied. During
+language generation, the next input token must first be selected from the
+model's preceding output. That feedback creates a sequential chain even
+when the model is a transformer.
+
+Recall from Lecture~1 that a next-token kernel
+$p_\theta:\mathcal A^*\to\Delta(\mathcal A)$ assigns a probability mass
+function to each prefix; $\Delta(\mathcal A)$ denotes the probability
+simplex on the vocabulary. An \emph{autoregressive model} induces
+\begin{equation}
+ p_\theta(x_{1:T})=\prod_{t=1}^T p_\theta(x_t\mid x_{<t}).
+ \label{eq:l25-autoregressive-factorization}
+\end{equation}
+Generation evaluates the kernel, selects a token, appends that token, and
+repeats. The factorization can be implemented by either architecture; a
+transformer's within-layer parallelism does not remove this token-selection
+chain.
+
+A \emph{prefill} evaluates every position of a supplied prompt. A
+\emph{key--value cache} stores the key and value rows at each layer for use
+in subsequent generation. A \emph{cached decode step} evaluates only the new
+position. Causal attention makes this reuse exact: appending a token leaves
+earlier embeddings unchanged, and each earlier position reads only its own
+prefix in every layer. Induction over layers therefore shows that earlier
+activations, keys, and values remain unchanged.
+
+For a head of width $d$, let
+$K_{<t},V_{<t}\in\R^{(t-1)\times d}$ contain the cached rows.
+The new step computes $q_t,k_t,v_t\in\R^d$, attends with $q_t$ to the
+cached rows together with $k_t,v_t$, and appends the new key and value.
+Earlier queries and earlier outputs need not be recomputed. The input for
+the following step still depends on the token selected at this step.
+
+\subsection{Work and span of an incremental calculation\suppmark}
+
+At prefix length $t$, the new projections cost $\Theta(d^2)$ work.
+The query--key product and weighted-value sum cost $\Theta(td)$ work.
+Their reductions give the same logarithmic depth as before, but only one
+query position is being evaluated.
+
+\begin{proposition}[Cached layer calculation]
+\label{prop:cached-layer-cost}
+For the width-$d$ layer in \cref{prop:forward-layer-work-span}, a cached
+step at prefix length $t$ has
+\[
+ \mathsf W_{\rm step}=\Theta(d^2+td),
+ \qquad \mathsf D_{\rm step}=O(1+\log d+\log t).
+\]
+A sequential schedule of $T$ such steps has layer-work
+$\Theta(Td^2+T^2d)$ and layer-computation depth
+$O\bigl(T(1+\log d+\log T)\bigr)$.
+The counts exclude vocabulary readout and token selection.
+\end{proposition}
+\begin{proof}
+Apply the matrix--vector and softmax counts to one new query.
+Sum the work and the step depths over $t=1,\ldots,T$.
+\end{proof}
+
+Caching avoids repeating old layer computations. It does not turn the $T$
+decoding rounds into independent jobs. By contrast, evaluating a supplied
+sequence performs that layer work across all positions concurrently.
+The cache traffic is analyzed in \cref{sec:cached-decoding}.
+
+\section{Teacher forcing and backpropagation}
+\label{sec:training-graph}
+\label{sec:adjoints}
+
+Training on an observed sequence supplies the inputs that generation must
+create one at a time. Teacher forcing therefore recovers the full-sequence
+forward graph. To understand the loss-and-gradient computation, we must add the
+loss and the graph that computes its derivatives.
+
+\subsection{Teacher forcing adds supplied targets and losses}
+
+Recall that \emph{teacher forcing} supplies the observed preceding tokens
+when evaluating each next-token prediction. Fix a beginning token $x_0$
+and observed target tokens $x_1,\ldots,x_T$. The input at position $t$ is
+now $x_{t-1}$, so $h_t^0=e(x_{t-1})$. The output at that position predicts
+$x_t$. Define the computed token losses and their average by
+\begin{equation}
+ \ell_t=-\log p_\theta(x_t\mid x_{<t}),\qquad
+ L=\frac1T\sum_{t=1}^T\ell_t.
+ \label{eq:position-loss}
+\end{equation}
+All shifted inputs $x_0,\ldots,x_{T-1}$ and all targets $x_1,\ldots,x_T$
+are supplied before evaluation. The training graph has no feedback from
+a selected output token to the next input. A causal mask prevents each
+prediction from reading its target or a later token; the mask changes which
+earlier-layer positions are read, not the absence of a within-layer chain.
+
+\Cref{fig:teacher-forcing-graphs} adds the loss nodes to the forward
+comparison. The recurrent graph uses the same shifted inputs and still
+requires its hidden-state chain. Red marks the forward dependencies whose
+reversals carry loss derivatives, called adjoints; the backward graph itself will be constructed
+below.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+ >=Latex,
+ data/.style={draw=black!65,rounded corners=3mm,fill=diagramgray,
+   minimum width=9mm,minimum height=6mm,inner sep=1pt,font=\footnotesize},
+ computed/.style={draw=courseblue,rounded corners=0.8pt,fill=diagramblue,
+   minimum width=10mm,minimum height=6mm,inner sep=1pt,font=\footnotesize},
+ loss/.style={draw=courseblue,line width=0.9pt,rounded corners=0.8pt,
+   fill=diagramblue,minimum width=10mm,minimum height=6mm,
+   inner sep=1pt,font=\footnotesize\bfseries},
+ flow/.style={->,black!58,line width=0.48pt},
+ cross/.style={->,signalred,line width=0.62pt},
+ title/.style={font=\bfseries\small},
+ rowlabel/.style={font=\scriptsize,anchor=east,text=black!70}
+]
+\node[title] at (1.50,4.75) {Teacher-forced causal transformer};
+\node[rowlabel] at (-0.85,4.05) {target tokens};
+\node[rowlabel] at (-0.85,3.10) {losses};
+\node[rowlabel] at (-0.85,1.95) {layer 1};
+\node[rowlabel] at (-0.85,0.30) {input embeddings};
+\node[rowlabel] at (-0.85,-0.75) {input tokens};
+\foreach \t/\prev/\target in {1/0/1,2/1/2,3/2/3,4/3/4} {
+  \node[data] (tx\t) at ({2*(\t-1)},-0.75) {$x_{\prev}$};
+  \node[computed] (te\t) at ({2*(\t-1)},0.30) {$h^0_\t$};
+  \node[computed] (th\t) at ({2*(\t-1)},1.95) {$h^1_\t$};
+  \node[loss] (tl\t) at ({2*(\t-1)},3.10) {$\ell_\t$};
+  \node[data] (ty\t) at ({2*(\t-1)},4.05) {$x_{\target}$};
+  \draw[flow] (tx\t.north)--(te\t.south);
+  \draw[cross] (th\t.north)--(tl\t.south);
+  \draw[flow] (ty\t.south)--(tl\t.north);
+}
+\draw[cross] (te1.north)--(th1.south);
+\draw[cross] (te2.north)--(th2.south);
+\draw[cross] (te3.north)--(th3.south);
+\draw[cross] (te4.north)--(th4.south);
+\draw[cross] ([xshift=0.8mm]te1.north)
+  .. controls +(0,4mm) and +(0,-4mm) .. ([xshift=-1mm]th2.south);
+\draw[cross] ([xshift=1.6mm]te1.north)
+  .. controls +(0,4mm) and +(0,-4mm) .. ([xshift=-2mm]th3.south);
+\draw[cross] ([xshift=0.8mm]te2.north)
+  .. controls +(0,4mm) and +(0,-4mm) .. ([xshift=-1mm]th3.south);
+\draw[cross] ([xshift=2.4mm]te1.north)
+  .. controls +(0,4mm) and +(0,-4mm) .. ([xshift=-3mm]th4.south);
+\draw[cross] ([xshift=1.6mm]te2.north)
+  .. controls +(0,4mm) and +(0,-4mm) .. ([xshift=-2mm]th4.south);
+\draw[cross] ([xshift=0.8mm]te3.north)
+  .. controls +(0,4mm) and +(0,-4mm) .. ([xshift=-1mm]th4.south);
+\draw[decorate,decoration={brace,amplitude=3pt,mirror},black!55,line width=0.4pt]
+  (6.75,0.30)--(6.75,1.95);
+\node[title,align=center] at (9.45,4.75) {Arithmetic inside\\one layer stage};
+\node[font=\scriptsize,align=center] at (9.45,3.95)
+  {A sum over four positions};
+\foreach \j/\xx in {1/7.95,2/8.95,3/9.95,4/10.95} {
+  \node[computed,minimum width=5mm,minimum height=4mm,font=\scriptsize]
+    (s\j) at (\xx,3.20) {$s_\j$};
+}
+\node[computed,minimum width=5mm,minimum height=4mm,font=\scriptsize]
+  (sum12) at (8.45,2.50) {$+$};
+\node[computed,minimum width=5mm,minimum height=4mm,font=\scriptsize]
+  (sum34) at (10.45,2.50) {$+$};
+\node[computed,minimum width=5mm,minimum height=4mm,font=\scriptsize]
+  (sumall) at (9.45,1.80) {$+$};
+\draw[cross] (s1.south)--(sum12.north);
+\draw[cross] (s2.south)--(sum12.north);
+\draw[cross] (s3.south)--(sum34.north);
+\draw[cross] (s4.south)--(sum34.north);
+\draw[cross] (sum12.south)--(sumall.north);
+\draw[cross] (sum34.south)--(sumall.north);
+\node[font=\scriptsize,align=center,text=black!75] at (9.45,1.05)
+  {2 addition levels for $T=4$\\$\lceil\log_2T\rceil$ levels in general};
+\node[font=\scriptsize,align=center] at (9.45,-0.05)
+  {One transformer layer:\\$O(\log T+\log d)$ scalar span};
+\node[title] at (1.50,-1.55) {Teacher-forced recurrent network};
+\node[rowlabel] at (-0.85,-2.15) {target tokens};
+\node[rowlabel] at (-0.85,-3.10) {losses};
+\node[rowlabel] at (-0.85,-5.00) {input tokens};
+\node[data] (rh0) at (-2.00,-4.05) {$h_0$};
+\foreach \t/\prev/\target in {1/0/1,2/1/2,3/2/3,4/3/4} {
+  \node[data] (rx\t) at ({2*(\t-1)},-5.00) {$x_{\prev}$};
+  \node[computed] (rh\t) at ({2*(\t-1)},-4.05) {$h_\t$};
+  \node[loss] (rl\t) at ({2*(\t-1)},-3.10) {$\ell_\t$};
+  \node[data] (ry\t) at ({2*(\t-1)},-2.15) {$x_{\target}$};
+  \draw[flow] (rx\t.north)--(rh\t.south);
+  \draw[cross] (rh\t.north)--(rl\t.south);
+  \draw[flow] (ry\t.south)--(rl\t.north);
+}
+\draw[flow] (rh0.east)--(rh1.west);
+\draw[cross] (rh1.east)--(rh2.west);
+\draw[cross] (rh2.east)--(rh3.west);
+\draw[cross] (rh3.east)--(rh4.west);
+\draw[decorate,decoration={brace,amplitude=3pt,mirror},black!55,
+  line width=0.4pt]
+  (-2.00,-5.45)--(6.00,-5.45)
+  node[midway,yshift=-8pt,font=\scriptsize,text=black!70]
+  {four sequential recurrent stages};
+\node[font=\scriptsize,align=center] at (9.45,-3.90)
+  {$T$ recurrent stages in order\\$\Theta(1+\log d)$ span each\\[3pt]
+   Total: $\Theta\bigl(T(1+\log d)\bigr)$};
+\end{tikzpicture}
+\caption{Teacher-forced training graphs for $T=4$. In both panels, the lower
+source row $x_0,x_1,x_2,x_3$ supplies the shifted inputs and the upper source
+row $x_1,x_2,x_3,x_4$ supplies the corresponding targets. Repeated token
+symbols in the two rows refer to the same observed sequence. Gray capsules are
+data sources, and blue rectangles are computed values. Every arrow points in
+the direction of the forward computation. In the transformer panel, $h^1_t$
+has red incoming edges from $h^0_1,\ldots,h^0_t$. Every red arrow marks a
+dependency along which backpropagation propagates an adjoint between computed
+values, in the direction opposite to the displayed arrow. Arrows from fixed
+data sources are gray. The braces count bulk dependency stages, not scalar
+arithmetic steps. The inset expands one sum of four scalar values
+$s_1,\ldots,s_4$ into two levels of pairwise addition; an attention row has
+such reductions over token positions, as well as dot products over width $d$.
+For fixed $d$, the transformer bound grows logarithmically with $T$, whereas
+the recurrent span grows linearly with $T$.
+\Cref{prop:layer-work-span} gives the scalar bounds for both passes.
+Each loss box includes the output readout. The final averaging node
+$L=T^{-1}\sum_t\ell_t$, shared parameter sources, and their edges are omitted.}
+\label{fig:teacher-forcing-graphs}
+\end{figure}
+
+
+Throughout this section, $L$ denotes the scalar value stored at the terminal
+loss node. Derivative notation can act on a node name. If $u$ names a source
+or intermediate value, then $\nabla_u L$ means: vary the value stored at $u$,
+cut its incoming edges and recompute every descendant of $u$, and differentiate the resulting loss while
+holding the other source values fixed. Branches that bypass $u$ retain their
+forward values. For a scalar node, this derivative is an ordinary partial
+derivative; the tensor-valued convention is introduced below.
+
+\subsection{The scalar reverse rule}
+
+Suppose that every node stores one real number. If node $v$ has
+parents $u_1,\ldots,u_{r_v}$, then its forward calculation has the form
+\begin{equation}
+ z_v=f_v(z_{u_1},\ldots,z_{u_{r_v}}),
+ \qquad
+ f_v:\R^{r_v}\longrightarrow\R.
+ \label{eq:scalar-graph-node}
+\end{equation}
+Assume the local operations are differentiable at the values being used.
+The operation $f_v$ is fixed. A trainable quantity is therefore an explicit
+source node rather than an unlisted argument of $f_v$. A topological ordering
+of the graph places every parent before its children. Evaluating the nodes in
+such an order is the forward pass.
+
+Fix the forward values and a scalar node $v$. Replace its stored value by
+$\xi\in\R$, cut its incoming edges, and recompute its descendants.
+This defines a function $\lambda_v:\R\to\R$: its argument is the replacement
+value, and its output is the resulting loss. Values on branches that bypass
+$v$ remain fixed and still enter the downstream calculation where needed.
+Define
+\begin{equation}
+ \overline z_v:=\lambda_v'(z_v)=\frac{\partial L}{\partial z_v}.
+ \label{eq:scalar-node-adjoint}
+\end{equation}
+The scalar $\overline z_v$ is the \emph{adjoint of the node value}, relative
+to the chosen loss node. Informally, a small change $\delta z_v$ produces the
+first-order loss change
+\[
+ \delta L\approx \overline z_v\,\delta z_v.
+\]
+The graph location matters: two nodes can store the same number and have
+different adjoints because their descendants differ. The bar does not denote
+an average.
+
+Suppose that the children of $v$ are the nodes $u$ for which $v\to u$. For
+each such forward edge, define the \emph{reverse-edge contribution}
+\begin{equation}
+ \overline z_{u\to v}
+ :=
+ \overline z_u\,
+ \frac{\partial z_u}{\partial z_v}.
+ \label{eq:scalar-edge-contribution}
+\end{equation}
+Here $\partial z_u/\partial z_v$ is a \emph{local} derivative: differentiate
+the operation $f_u$ with respect to its parent value $z_v$, holding its
+other parent values fixed, and evaluate at the forward values. If the
+operation reads $z_v$ more than once, include all those uses in this local
+derivative. Other paths from $v$ to $u$ contribute through their own edges.
+The subscript $u\to v$ records the direction in which the contribution is
+passed during backpropagation. The ordinary multivariable chain rule gives
+\begin{equation}
+  \overline z_v
+ =
+ \sum_{u:v\to u}
+ \overline z_{u\to v}.
+ \label{eq:scalar-graph-chain-rule}
+\end{equation}
+The sum is necessary because a change in $z_v$ can reach the loss through
+every child of $v$. Backpropagation sets $\overline L=1$ at the sink (because
+$\partial L/\partial L=1$) and applies
+\cref{eq:scalar-graph-chain-rule} in reverse topological order. When node
+$u$ is processed, all contributions from descendants of $u$ have already
+been included in $\overline z_u$.
+
+
+\begin{proposition}[Scalar backpropagation]
+\label{prop:scalar-backprop}
+Set $\overline L=1$. Visit all other nodes in reverse topological order,
+compute the edge contributions in \cref{eq:scalar-edge-contribution},
+and sum them as in \cref{eq:scalar-graph-chain-rule}. At every node $v$,
+the resulting value is $\overline z_v=\lambda_v'(z_v)$.
+\end{proposition}
+\begin{proof}
+The identity holds at the loss node because the replacement map there is
+the identity. If it holds at all children of $v$, the multivariable chain
+rule gives \cref{eq:scalar-graph-chain-rule}. Reverse topological induction
+therefore proves the identity at every node.
+\end{proof}
+
+
+\subsection{The forward-and-backward computation graph}
+\label{sec:forward-backward-graph}
+
+Backpropagation itself is a computation, so we can draw its operations as
+additional nodes. We call the added graph the \emph{backward computation
+graph}, or \emph{adjoint graph}. The combined graph determines which forward and backward
+operations are ready to execute. For example, let $a,b\in\R$ be two scalar
+parameters and compute
+\[
+ z=ab,\qquad L=\tfrac12 z^2.
+\]
+The reverse rule gives
+\[
+ \overline L=1,\qquad
+ \overline z=z\overline L,\qquad
+ \overline a=b\overline z,\qquad
+ \overline b=a\overline z.
+\]
+In \cref{fig:forward-backward-graph}, the reverse calculations have their own
+nodes. They read both adjoints from later operations and saved forward values:
+for example, computing $\overline a$ requires $\overline z$ and $b$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+ >=Latex,
+ source/.style={draw=diagramorange!80!black,rounded corners=3mm,
+   fill=diagramorange,minimum width=9mm,minimum height=6mm,
+   font=\footnotesize},
+ computed/.style={draw=courseblue,rounded corners=0.8pt,fill=diagramblue,
+   minimum width=23mm,minimum height=7mm,font=\footnotesize},
+ forward/.style={->,black!65,line width=0.6pt},
+ backward/.style={->,signalred,line width=0.65pt},
+ saved/.style={backward,dashed},
+ note/.style={font=\scriptsize,align=left,text=black!75}
+]
+\node[source] (a) at (0,2.0) {$a$};
+\node[source] (b) at (0,0.6) {$b$};
+\node[computed] (z) at (3.4,1.3) {$z=ab$};
+\node[computed] (L) at (6.8,1.3) {$L=\tfrac12z^2$};
+\draw[forward] (a.east)--(z.west);
+\draw[forward] (b.east)--(z.west);
+\draw[forward] (z.east)--(L.west);
+
+\node[source,draw=black!65,fill=diagramgray] (barL) at (6.8,-2.3)
+  {$\overline L=1$};
+\node[computed] (barz) at (3.4,-2.3) {$\overline z=z\overline L$};
+\node[computed] (bara) at (0,-1.6) {$\overline a=b\overline z$};
+\node[computed] (barb) at (0,-3.0) {$\overline b=a\overline z$};
+\draw[backward] (barL.west)--(barz.east);
+\draw[backward] (barz.west)--(bara.east);
+\draw[backward] (barz.west)--(barb.east);
+\draw[saved] (z.south)--(barz.north);
+\draw[saved] (b.south)--(bara.north);
+\draw[saved] (a.west)--(-1.7,2.0)--(-1.7,-3.0)--(barb.west);
+\node[note,anchor=west] at (5.0,-3.6)
+  {Solid red: adjoint input\\Dashed red: saved forward value};
+\node[note,anchor=west] at (5.0,-4.35)
+  {$\overline a$ and $\overline b$ can be computed\\in parallel once $\overline z$ is ready.};
+\end{tikzpicture}
+\caption{The combined graph for evaluating $L=\tfrac12(ab)^2$ and its
+derivatives. The forward layout is repeated below with one corresponding
+adjoint node for every forward value. Solid red arrows reverse the gray
+dependencies; dashed red arrows supply saved forward values. The backward
+nodes compute derivatives rather than repeat the forward operations.
+Capsules are sources and rectangles are computed values. Every arrow points
+to the operation that reads its value. The seed $\overline L=1$ is supplied
+independently of the numerical value of $L$.}
+\label{fig:forward-backward-graph}
+\end{figure}
+
+A usual two-pass schedule first computes $z$ and $L$, then $\overline z$,
+and finally $\overline a$ and $\overline b$ in parallel. More generally, a
+backward operation becomes ready when its incoming adjoint and required
+forward values are available. When a value has several uses, the combined
+graph also contains additions that sum the reverse-edge contributions, as in
+\cref{eq:scalar-graph-chain-rule}. Thus reversing the dependency arrows identifies
+where contributions must go; the local derivative calculations and these
+additions specify what must actually be computed.
+
+To execute this graph on the abstract accelerator, choose ready operations,
+place their operands in fast memory, and issue the addressed instructions
+from \cref{sec:accelerators}. Independent ready operations may occupy
+different arithmetic units. Retain each forward value until its last backward
+use, or save it in slow memory and load it when needed. For example, $z$ must
+remain available until $\overline z$ is computed, and $a,b$ until their uses
+in the last two products. The graph specifies dependencies; the execution and
+memory schedules choose units, times, addresses, and transfers.
+
+
+\subsection{The work and span of backpropagation}
+
+The backward graph performs local derivative calculations and adds their
+contributions. Reversing an edge preserves its dependency, but changes the
+operation performed at its destination. Consequently, the useful general
+statement is constant-factor overhead, not an exact doubling of the number
+of instructions.
+
+\begin{proposition}[Constant-factor reverse-mode overhead]
+\label{prop:reverse-cost}
+Consider a scalar loss graph with work $\mathsf W$ and span $\mathsf D$.
+Suppose each primitive has a bounded number of inputs, each local partial
+derivative costs constant work and span, and each scalar value is used a
+bounded number of times. Retain the needed forward values. The combined
+forward-and-backward graph has
+\[
+ \mathsf W_{\rm train}=\Theta(\mathsf W),
+ \qquad \mathsf D_{\rm train}=\Theta(\mathsf D).
+\]
+\end{proposition}
+\begin{proof}
+There are $O(\mathsf W)$ edges, each requiring constant backward work.
+The bounded number of uses also makes each adjoint accumulation constant
+work and depth. A backward path follows a forward path in reverse, with
+constant extra depth per node. A path in the combined graph can cross from
+forward values to backward values only once, so its depth is $O(\mathsf D)$.
+The combined graph contains the original graph, giving the lower bounds.
+\end{proof}
+
+A value used $k$ times receives $k$ reverse contributions. Their sum requires
+$k-1$ additions and can have depth $\lceil\log_2 k\rceil$.
+When reuse grows with sequence or batch size, these reduction trees must be
+included explicitly. The graph still determines the schedule: an adjoint
+operation is ready when its incoming contributions and needed forward
+values are available.
+
+\subsection{Returning to transformer and recurrent training}
+
+We can see the reverse costs directly from the scalar rule. For a dot product
+$z=\sum_{j=1}^m a_jb_j$, the contributions to its inputs are
+\[
+ \overline a_j=\overline z\,b_j,\qquad
+ \overline b_j=\overline z\,a_j.
+\]
+If an input participates in several dot products, add the contributions
+from all those uses. Thus reversing matrix products requires products and
+sum reductions over coordinate or position indices.
+
+For $\alpha=\operatorname{softmax}(s)$ with $s,\alpha\in\R^m$, the local
+partials are $\partial\alpha_k/\partial s_j=
+\alpha_k(\I\{k=j\}-\alpha_j)$, where the indicator is $1$ when
+$k=j$ and $0$ otherwise. Substituting in the scalar reverse rule gives
+\[
+ \overline s_j
+ =\alpha_j\left(\overline\alpha_j-
+     \sum_{k=1}^m\alpha_k\overline\alpha_k\right).
+\]
+The sum is computed once and shared by all coordinates: one reduction
+followed by coordinatewise operations. Its work is $O(m)$ and its span is
+$O(1+\log m)$.
+
+For the direct recurrent graph, adjoints must traverse the hidden
+states in reverse time order. This is \emph{backpropagation through time}:
+ordinary backpropagation on the unrolled recurrent graph.
+
+\begin{proposition}[Work and span under teacher forcing]
+\label{prop:layer-work-span}
+Under the dense-product and reduction conventions of
+\cref{prop:forward-layer-work-span}, with constant-cost local derivatives,
+each backward pass has the same work and span orders as the corresponding
+forward pass. The combined layer computations therefore satisfy
+\[
+ \begin{array}{l@{\qquad}c@{\qquad}c}
+ &\mathsf W_{\rm train}&\mathsf D_{\rm train}\\[3pt]
+ \textnormal{Direct recurrent graph}
+ &\Theta(Td^2)&\Theta\bigl(T(1+\log d)\bigr)\\[3pt]
+ \textnormal{One transformer layer}
+ &\Theta(Td^2+T^2d)&O(1+\log d+\log T).
+ \end{array}
+\]
+\end{proposition}
+\begin{proof}
+A dense product's reverse calculation uses a constant multiple of its
+forward arithmetic work, with sums over coordinate or position
+indices of length at most $d$ or $T$. The displayed softmax rule likewise
+has one row reduction and coordinatewise operations. The fixed number of
+layer stages therefore retains span $O(1+\log d+\log T)$ and the stated
+work. Shared-parameter gradients add reductions over positions.
+In the direct recurrent reverse graph, each state adjoint requires the next
+state's adjoint and a transposed dense state product. The $T$ dependent
+stages each have span $\Theta(1+\log d)$.
+\end{proof}
+
+Teacher forcing makes all token inputs available, and the transformer
+architecture allows the resulting position computations to proceed in
+parallel in both passes. The directly unrolled recurrent architecture
+retains its state chain in both passes. The logarithmic dependence on $T$
+therefore remains a training advantage, even though computing gradients
+adds arithmetic and requires saved forward values.
+
+
+\subsection{Tensor-valued boxes and matrix backward operations\suppmark}
+
+Accelerator programs rarely expose one graph node for every scalar. A node
+instead stores a vector, matrix, or higher-order array. We use a capital
+letter such as $Z_v$ when the array shape participates in the calculation,
+and an index $\alpha$ for one entry of that array. Such a tensor-valued node
+is a box that groups many scalar nodes.
+
+The adjoint of the box is the array with entries
+\begin{equation}
+ (\overline Z_v)_\alpha
+ :=
+ \frac{\partial L}{\partial (Z_v)_\alpha}.
+ \label{eq:tensor-node-adjoint}
+\end{equation}
+Thus $\overline Z_v$ has the same shape as $Z_v$. For a forward edge
+$v\to u$, define the reverse-edge contribution $\overline Z_{u\to v}$ by
+\begin{equation}
+ (\overline Z_{u\to v})_\alpha
+ :=
+ \sum_\beta
+ (\overline Z_u)_\beta
+ \frac{\partial (Z_u)_\beta}{\partial (Z_v)_\alpha},
+ \label{eq:tensor-edge-contribution}
+\end{equation}
+where $\beta$ indexes the entries of $Z_u$. The array
+$\overline Z_{u\to v}$ has the same shape as $Z_v$. The partial derivatives
+in \cref{eq:tensor-edge-contribution} are evaluated at the values obtained
+during the forward calculation.
+
+\begin{proposition}[Correctness of reverse traversal]
+\label{prop:backprop-correctness}
+Let $t$ be the scalar sink of a tensor-valued computation graph, and write
+its stored value as $Z_t=L$. Perform the forward pass and retain the values
+needed to evaluate the partial derivatives in
+\cref{eq:tensor-edge-contribution}. Set $\overline Z_t=1$. Process the
+remaining nodes in reverse topological order. When node $v$ is reached,
+compute $\overline Z_{u\to v}$ for every child $u$ of $v$ and set
+\begin{equation}
+ \overline Z_v
+ =
+ \sum_{u:v\to u}
+ \overline Z_{u\to v},
+ \label{eq:tensor-graph-chain-rule}
+\end{equation}
+where an empty sum is the zero array with the shape of $Z_v$. Then
+\begin{equation}
+ (\overline Z_v)_\alpha
+ =
+ \frac{\partial L}{\partial (Z_v)_\alpha}
+ \label{eq:reverse-traversal-correctness}
+\end{equation}
+for every node $v$ and every entry $\alpha$. In particular, collecting the
+adjoints at the parameter-source nodes in the arrangement used for $\theta$
+gives $\nabla_\theta L$.
+\end{proposition}
+
+\begin{proof}
+At the sink,
+$\overline Z_t=1=\partial L/\partial L$. Consider another node $v$ and
+suppose that the claimed identity already holds for every child $u$ of $v$.
+The multivariable chain rule and
+\cref{eq:tensor-edge-contribution} give
+\begin{align*}
+ \frac{\partial L}{\partial (Z_v)_\alpha}
+ &=
+ \sum_{u:v\to u}\sum_\beta
+ \frac{\partial L}{\partial (Z_u)_\beta}
+ \frac{\partial (Z_u)_\beta}{\partial (Z_v)_\alpha}\\
+ &=
+ \sum_{u:v\to u}
+ (\overline Z_{u\to v})_\alpha
+ =
+ (\overline Z_v)_\alpha.
+\end{align*}
+Reverse topological induction proves the identity for every node.
+\end{proof}
+
+The reverse traversal computes one reverse-edge contribution for each graph
+edge and adds the contributions returned from all children of a node. Each
+contribution has the same shape as the value at the parent node. For example,
+suppose a node computes
+\begin{equation}
+ C=AB,
+ \qquad
+ A\in\R^{m\times k},
+ \quad B\in\R^{k\times r},
+ \quad C\in\R^{m\times r}.
+ \label{eq:backprop-matrix-product}
+\end{equation}
+Given $\overline C$, the two reverse-edge contributions are
+\begin{equation}
+ \overline Z_{C\to A}
+ =\overline C B^\top,
+ \qquad
+ \overline Z_{C\to B}
+ =A^\top\overline C.
+ \label{eq:gemm-edge-contributions}
+\end{equation}
+Both outputs are obtained by dense matrix multiplication and have the shapes
+of $A$ and $B$, respectively. An implementation evaluates these formulas
+directly; it does not construct the array of all partial derivatives appearing
+in \cref{eq:tensor-edge-contribution}. \cref{sec:dense-matrix} analyzes
+the resulting matrix kernels. The optional \cref{app:tensor-adjoints} gives
+the derivative and adjoint definitions that justify the same calculation
+without expanding the tensor entries.
+
+Applying the reverse traversal to every parameter source produces the
+parameter gradient
+\begin{equation}
+ g:=\nabla_\theta L.
+ \label{eq:parameter-gradient}
+\end{equation}
+The gradient $g$ has the same collection of array shapes as $\theta$.
+Backpropagation ends after computing $g$. A simple gradient optimizer then
+uses a learning rate $\eta>0$ to apply the separate update
+\begin{equation}
+ \theta^+=\theta-\eta g.
+ \label{eq:gradient-update}
+\end{equation}
+
+\paragraph{A whole transformer layer as a box.}
+For a batch of $n$ sequences, the same tensor notation also describes an
+entire layer.
+For the transformer, let $h_t^\ell\in\R^d$ be the activation at position $t$
+after layer $\ell$, and stack all batch and position rows into
+$H^\ell\in\R^{nT\times d}$. Let $\theta_\ell$ be the collection of real
+parameter arrays in layer $\ell$, and let $\Theta_\ell$ be the real vector
+space of collections with those same array shapes. The layer map has type
+\begin{equation}
+ f_\ell:\R^{nT\times d}\times\Theta_\ell
+ \longrightarrow\R^{nT\times d},
+ \qquad
+ H^{\ell+1}=f_\ell(H^\ell;\theta_\ell),
+ \quad \theta_\ell\in\Theta_\ell.
+ \label{eq:layer-map}
+\end{equation}
+The causal mask permits $h_i^{\ell+1}$ to read $h_j^\ell$ only when $j\le i$.
+When layer $\ell+1$ begins, every row of $H^\ell$ is already available. All
+edges cross the layer boundary, so the output rows of one layer have no
+dependencies among themselves.
+
+At the tensor-graph level, the node for \cref{eq:layer-map} reads $H^\ell$ and
+$\theta_\ell$. Its backward operation reads the two stored forward inputs and
+the output adjoint, and returns one reverse-edge contribution for each input:
+\begin{equation}
+ \begin{aligned}
+ &(H^\ell,\theta_\ell,\overline H^{\ell+1})
+ \in
+ \R^{nT\times d}\times\Theta_\ell\times\R^{nT\times d}
+ \\[-2pt]
+ &\hspace{18mm}\longmapsto
+ \bigl(\overline Z_{H^{\ell+1}\to H^\ell},
+       \overline Z_{H^{\ell+1}\to\theta_\ell}\bigr)
+ \in
+ \R^{nT\times d}\times\Theta_\ell.
+ \end{aligned}
+ \label{eq:layer-backward}
+\end{equation}
+Inside the layer box, each row of $\overline H^\ell$ adds the contributions
+from output positions that read the corresponding row of $H^\ell$. The
+parameter adjoint adds contributions from all positions and examples because
+the layer parameters are shared. Both sums are instances of
+\cref{eq:tensor-graph-chain-rule}.
+
+
+\section{Data parallelism and shared parameters}
+\label{sec:data-parallelism}
+
+Token-position parallelism depends on the architecture. A second source of
+parallelism is available to either architecture: evaluate different examples
+independently. This is \emph{data parallelism}. The examples use the same parameters, and their derivative
+contributions are added at those parameter sources.
+
+Let $(x^{(i)},y^{\star(i)})$, $i=1,\ldots,n$, be supplied examples.
+Make one copy of the data-dependent computation graph for each example;
+all copies read the same parameter sources. If $L^{(i)}$ is the loss value
+of copy $i$, the average loss and parameter gradient are
+\begin{equation}
+ L_n=\frac1n\sum_{i=1}^n L^{(i)},\qquad
+ \nabla_\theta L_n=\frac1n\sum_{i=1}^n\nabla_\theta L^{(i)}.
+ \label{eq:batch-gradient-sum}
+\end{equation}
+The gradient notation collects the scalar derivatives at the parameter
+sources in the same arrangement as $\theta$.
+
+Equation~\eqref{eq:batch-gradient-sum} is parameter sharing applied across
+examples. The derivative of the mean with respect to each $L^{(i)}$ is
+$1/n$. One implementation seeds each copy with that value; another computes
+each example's gradient with seed $1$ and averages the results. Both
+implement the same chain rule.
+
+\begin{proposition}[Independent copies and their reduction]
+\label{prop:data-parallel-cost}
+Suppose one example's loss-and-gradient graph has work $\mathsf W$ and span
+$\mathsf D$, uses bounded-arity primitives, and computes gradients for all
+its used parameters. For $n$ independent copies with shared parameter
+sources, balanced aggregation gives
+\[
+ \mathsf W_n=\Theta(n\mathsf W),
+ \qquad
+ \mathsf D_n=\Theta(\mathsf D+\log n).
+\]
+Before aggregation, the copies have work $n\mathsf W$ and span $\mathsf D$.
+\end{proposition}
+\begin{proof}
+The copies have no dependencies between their internal computations.
+Each loss sum and each coordinate of the gradient sum requires $n-1$
+additions, which can be arranged in $\lceil\log_2 n\rceil$ levels.
+The number of used scalar parameters is $O(\mathsf W)$, because each must
+enter a bounded-arity operation. Thus the sums add $O(n\mathsf W)$ work
+and $O(1+\log n)$ depth. The original paths and a reduction path give the
+matching depth order.
+\end{proof}
+
+Increasing $n$ creates more independent work without lengthening any
+individual example's computation. Only the loss and gradient reductions
+add logarithmic depth. In particular, batching a recurrent model does not
+remove its within-example state chain; batching a transformer preserves its
+within-layer position parallelism as well.
+
+With the data fixed, we may also view the graph as a function of the
+parameter sources; writing $L_n(\theta)$ makes that dependence explicit.
+For sequence training, averaging the token loss within each example gives
+the course's empirical-risk convention
+\begin{equation}
+ L_n(\theta)=-\frac1{nT}\sum_{i=1}^n\sum_{t=1}^T
+ \log p_\theta(x_t^{(i)}\mid x_{<t}^{(i)}).
+ \label{eq:teacher-forced-risk}
+\end{equation}
+\Cref{fig:data-parallel-reduction} shows the independent example graphs and
+the two aggregation trees for $n=4$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+ >=Latex,
+ source/.style={draw=black!60,rounded corners=3mm,fill=diagramgray,
+  minimum width=20mm,minimum height=7mm,font=\scriptsize,align=center},
+ parameter/.style={source,fill=diagramorange,draw=diagramorange!70!black,
+  minimum width=8mm},
+ comp/.style={draw=courseblue,rounded corners=.8pt,fill=diagramblue,
+  minimum width=19mm,minimum height=7mm,font=\scriptsize,align=center},
+ sum/.style={comp,minimum width=11mm,minimum height=6mm},
+ edge/.style={->,black!65,line width=.55pt},
+ grad/.style={->,signalred,line width=.6pt},
+ shared/.style={->,diagramorange!70!black,line width=.55pt},
+ note/.style={font=\scriptsize,align=center,text=black!75}
+]
+\node[font=\small\bfseries] at (4.5,4.35) {Independent forward calculations; shared parameters};
+\node[parameter] (theta) at (-1.4,2.75) {$\theta$};
+\foreach \i/\xx in {1/0,2/3,3/6,4/9}{
+ \node[source] (x\i) at (\xx,3.65) {$(x^{(\i)},y^{\star(\i)})$};
+ \node[comp] (l\i) at (\xx,1.85) {$L^{(\i)}$\\example $\i$};
+ \draw[edge] (x\i.south)--([xshift=3mm]l\i.north);
+ \draw[shared] (theta.east)--(\xx-.35,2.75)--([xshift=-3.5mm]l\i.north);
+}
+\node[sum] (s12) at (1.5,.65) {$+$};
+\node[sum] (s34) at (7.5,.65) {$+$};
+\node[comp] (meanL) at (4.5,-.5) {$L_4$\\sum and divide by $4$};
+\draw[edge] (l1)--(s12); \draw[edge] (l2)--(s12);
+\draw[edge] (l3)--(s34); \draw[edge] (l4)--(s34);
+\draw[edge] (s12)--(meanL); \draw[edge] (s34)--(meanL);
+
+\node[font=\small\bfseries] at (4.5,-1.45) {Independent backward calculations; gradient reduction};
+\foreach \i/\xx in {1/0,2/3,3/6,4/9}{
+ \node[comp] (g\i) at (\xx,-2.2) {$g^{(\i)}=\nabla_\theta L^{(\i)}$};
+}
+\node[sum] (g12) at (1.5,-3.3) {$+$};
+\node[sum] (g34) at (7.5,-3.3) {$+$};
+\node[comp] (meang) at (4.5,-4.45)
+ {$\nabla_\theta L_4$\\sum and divide by $4$};
+\draw[grad] (g1)--(g12); \draw[grad] (g2)--(g12);
+\draw[grad] (g3)--(g34); \draw[grad] (g4)--(g34);
+\draw[grad] (g12)--(meang); \draw[grad] (g34)--(meang);
+\node[note] at (0,-4.4) {copies do not wait\\for other copies};
+\node[note] at (9,-4.4) {two addition levels\\for four examples};
+\end{tikzpicture}
+\caption{Data parallelism for $n=4$. Each upper loss box abbreviates a full
+forward graph and reads the same parameter source. The lower panel shows
+the gradients returned by the four independent backward graphs; their
+internal operations and saved-value inputs are omitted. Gradient additions
+are entrywise and can run concurrently across coordinates. Both averaging
+trees have two addition levels, followed by scaling.}
+\label{fig:data-parallel-reduction}
+\end{figure}
+
+The unstarred development ends here: the machine executes a scheduled
+computation graph; teacher-forced attention and independent examples provide
+two distinct axes of parallelism.
+
+
+\subsection{Batching as matrix--matrix multiplication\suppmark}
+Independent inputs provide a further source of parallel work. Let
+$\phi:\R\to\R$ be an activation function, applied separately to each entry.
+Consider the two-layer network with
+$\theta=(W_1,c_1,W_2,c_2)$ and map
+$f:\Theta\times\R^{d_0}\to\R^{d_2}$ defined by
+\begin{equation}
+ f(\theta,x)=W_2\phi(W_1x+c_1)+c_2,
+ \label{eq:two-layer-network}
+\end{equation}
+where $x\in\R^{d_0}$, $W_1\in\R^{d_1\times d_0}$,
+$c_1\in\R^{d_1}$, $W_2\in\R^{d_2\times d_1}$, and
+$c_2\in\R^{d_2}$. Suppose inference
+is required for $N$ inputs $x^{(1)},\ldots,x^{(N)}$. The $N$ single-input
+graphs have no dependencies between them and use the same fixed parameters.
+Stack the inputs and outputs as columns:
+\begin{equation}
+ X=\begin{bmatrix}x^{(1)}&\cdots&x^{(N)}\end{bmatrix},
+ \qquad
+ Y=\begin{bmatrix}y^{(1)}&\cdots&y^{(N)}\end{bmatrix}.
+ \label{eq:batch-columns}
+\end{equation}
+Writing $\mathbf 1_N$ for the vector of $N$ ones, all $N$ outputs can be
+evaluated by
+\begin{equation}
+ Z=W_1X+c_1\mathbf 1_N^\top,
+ \qquad
+ H=\phi(Z),
+ \qquad
+ Y=W_2H+c_2\mathbf 1_N^\top.
+ \label{eq:batched-inference}
+\end{equation}
+For the diagram, group the parameter sources by layer as
+$\theta_1=(W_1,c_1)$ and $\theta_2=(W_2,c_2)$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  >=Latex,
+  source/.style={draw=black!65,rounded corners=4mm,fill=diagramgray,
+    minimum width=11mm,minimum height=8mm,font=\scriptsize,align=center},
+  parameter/.style={draw=diagramorange!80!black,rounded corners=3.5mm,
+    fill=diagramorange,minimum width=22mm,minimum height=7mm,
+    font=\scriptsize,align=center},
+  computed/.style={draw=courseblue,rounded corners=0.8pt,fill=diagramblue,
+    minimum width=29mm,minimum height=8mm,font=\scriptsize,align=center},
+  flow/.style={->,line width=0.6pt,draw=black!75},
+  title/.style={font=\footnotesize\bfseries,align=center},
+  note/.style={font=\scriptsize,align=center,text=black!75}
+]
+  \node[title] at (-0.9,2.75) {$N$ independent single-input graphs};
+
+  \node[source] (x1) at (-6.2,1.85) {$x^{(1)}$};
+  \node[computed,minimum width=32mm] (z1) at (-3.5,1.85)
+    {$z^{(1)}=W_1x^{(1)}+c_1$};
+  \node[computed,minimum width=26mm] (h1) at (0,1.85)
+    {$h^{(1)}=\phi(z^{(1)})$};
+  \node[computed,minimum width=32mm] (y1) at (3.8,1.85)
+    {$y^{(1)}=W_2h^{(1)}+c_2$};
+  \draw[flow] (x1.east)--(z1.west);
+  \draw[flow] (z1.east)--(h1.west);
+  \draw[flow] (h1.east)--(y1.west);
+
+  \node[note] at (-6.2,0.85) {$\vdots$};
+  \node[parameter] (theta1top) at (-3.5,0.85)
+    {$\theta_1=(W_1,c_1)$};
+  \node[note] at (0,0.85) {$\vdots$};
+  \node[parameter] (theta2top) at (3.8,0.85)
+    {$\theta_2=(W_2,c_2)$};
+
+  \node[source] (xN) at (-6.2,-0.15) {$x^{(N)}$};
+  \node[computed,minimum width=32mm] (zN) at (-3.5,-0.15)
+    {$z^{(N)}=W_1x^{(N)}+c_1$};
+  \node[computed,minimum width=26mm] (hN) at (0,-0.15)
+    {$h^{(N)}=\phi(z^{(N)})$};
+  \node[computed,minimum width=32mm] (yN) at (3.8,-0.15)
+    {$y^{(N)}=W_2h^{(N)}+c_2$};
+  \draw[flow] (xN.east)--(zN.west);
+  \draw[flow] (zN.east)--(hN.west);
+  \draw[flow] (hN.east)--(yN.west);
+  \draw[flow] (theta1top.north)--(z1.south);
+  \draw[flow] (theta1top.south)--(zN.north);
+  \draw[flow] (theta2top.north)--(y1.south);
+  \draw[flow] (theta2top.south)--(yN.north);
+
+  \draw[dashed,black!45,rounded corners=3pt]
+    (-6.9,2.35) rectangle (5.55,-0.65);
+
+  \draw[->,very thick,courseblue] (-0.7,-0.80)--(-0.7,-1.50)
+    node[midway,right,note] {stack corresponding values as columns};
+
+  \node[parameter] (theta1batch) at (-3.5,-1.95)
+    {$\theta_1=(W_1,c_1)$};
+  \node[title] at (0.15,-1.95) {One batched tensor graph};
+  \node[parameter] (theta2batch) at (3.8,-1.95)
+    {$\theta_2=(W_2,c_2)$};
+  \node[source] (X) at (-6.2,-2.95) {$X$};
+  \node[computed,minimum width=34mm] (Z) at (-3.5,-2.95)
+    {$Z=W_1X+c_1\mathbf 1_N^\top$};
+  \node[computed,minimum width=24mm] (H) at (0,-2.95) {$H=\phi(Z)$};
+  \node[computed,minimum width=34mm] (Y) at (3.8,-2.95)
+    {$Y=W_2H+c_2\mathbf 1_N^\top$};
+  \draw[flow] (X.east)--(Z.west);
+  \draw[flow] (Z.east)--(H.west);
+  \draw[flow] (H.east)--(Y.west);
+  \draw[flow] (theta1batch.south)--(Z.north);
+  \draw[flow] (theta2batch.south)--(Y.north);
+\end{tikzpicture}
+\caption{Single-input and batched computation graphs for
+\cref{eq:two-layer-network}. The rows in the upper panel can run independently.
+Stacking corresponding values as columns gives the lower graph, where the two
+affine maps are matrix--matrix operations. Gray capsules denote supplied input
+values, orange capsules denote grouped parameter sources, and rectangles denote
+computed values. Each upper parameter source feeds all $N$ single-input graphs;
+after batching, the same source feeds one tensor operation. Each tensor-level
+rectangle abbreviates the scalar operation graph used by the abstract machine.}
+\label{fig:batched-inference}
+\end{figure}
+
+The batched equations compute exactly the same columns as the independent
+single-input equations. Batching exposes the input index as a parallel axis
+and replaces $N$ matrix--vector products by larger matrix--matrix products.
+The larger products also allow a loaded block of $W_1$ or $W_2$ to be reused
+across several input columns. Consequently, batching can improve throughput
+even though it does not shorten the dependency path of one input. Bulk or
+server inference can batch independent requests; transformer inference can
+also process the known positions of a prompt in bulk. Autoregressive
+generation still has a dependency from each newly selected token to the next
+decode step.
+
+
+\subsection{Sharing a weight inside one example\suppmark}
+
+The same graph rule handles reuse within a network. Let
+$\ell:\R\times\R\to\R$ be a differentiable loss map. A prediction $y$
+and target $y^\star$ determine the computed loss
+\begin{equation}
+ L=\ell(y,y^\star).
+ \label{eq:forward-loss-computation}
+\end{equation}
+The following small example displays each parameter source explicitly.
+
+\begin{example}[A network with a shared weight]
+\label{ex:shared-weight-network}
+The computation equations for a small supervised learning problem make the
+graph convention concrete. All node values are real numbers, and
+$\phi:\R\to\R$ is a differentiable activation function. The network has two
+hidden neurons:
+\begin{equation}
+ \begin{aligned}
+  a_1&=wx_1+b_1, & h_1&=\phi(a_1), & o_1&=v_1h_1,\\
+  a_2&=wx_2+b_2, & h_2&=\phi(a_2), & o_2&=v_2h_2,\\
+  \widehat y&=o_1+o_2, & L&=\ell(\widehat y,y^\star).&&
+ \end{aligned}
+ \label{eq:shared-weight-network}
+\end{equation}
+The data $x_1,x_2,y^\star$ and the parameters
+$w,b_1,b_2,v_1,v_2$ label source-node values. Every symbol on the left of an
+equation labels a computed-node value. The intermediate values $o_1,o_2$ are
+the two output contributions; each multiplication is therefore a separate
+computed node. The parameter $w$ occurs in two
+equations, so its source node has two outgoing edges in
+\cref{fig:shared-weight-network}.
+\end{example}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+ >=Latex,
+ data/.style={draw=black!65,rounded corners=4mm,fill=diagramgray,
+   minimum width=10mm,minimum height=8mm,font=\footnotesize,align=center},
+ parameter/.style={draw=diagramorange!80!black,rounded corners=4mm,
+   fill=diagramorange,minimum width=10mm,minimum height=8mm,
+   font=\footnotesize,align=center},
+ computed/.style={draw=courseblue,rounded corners=0.8pt,fill=diagramblue,
+   minimum width=20mm,minimum height=9mm,font=\footnotesize,align=center},
+ loss/.style={draw=courseblue,line width=0.9pt,rounded corners=0.8pt,
+   fill=diagramblue,minimum width=20mm,minimum height=10mm,
+   font=\footnotesize\bfseries,align=center},
+ flow/.style={->,line width=0.65pt,draw=black!70},
+ shared/.style={->,line width=1.05pt,draw=diagramorange!80!black},
+ label/.style={font=\scriptsize,align=center}
+]
+ \node[data] (x1) at (0,1.75) {$x_1$};
+ \node[data] (x2) at (0,-1.75) {$x_2$};
+ \node[parameter] (w) at (1.25,0) {$w$};
+ \node[parameter] (b1) at (2.65,2.95) {$b_1$};
+ \node[parameter] (b2) at (2.65,-2.95) {$b_2$};
+
+ \node[computed] (a1) at (2.65,1.75) {$a_1=wx_1+b_1$};
+ \node[computed] (a2) at (2.65,-1.75) {$a_2=wx_2+b_2$};
+ \node[computed] (h1) at (5.35,1.75) {$h_1=\phi(a_1)$};
+ \node[computed] (h2) at (5.35,-1.75) {$h_2=\phi(a_2)$};
+
+ \node[parameter] (v1) at (7.95,2.95) {$v_1$};
+ \node[parameter] (v2) at (7.95,-2.95) {$v_2$};
+ \node[computed] (o1) at (7.95,1.75) {$o_1=v_1h_1$};
+ \node[computed] (o2) at (7.95,-1.75) {$o_2=v_2h_2$};
+ \node[computed] (yhat) at (10.05,0) {$\widehat y=o_1+o_2$};
+ \node[data] (ystar) at (12.65,-1.75) {$y^\star$};
+ \node[loss] (L) at (12.65,0) {$L=\ell(\widehat y,y^\star)$};
+
+ \draw[flow] (x1)--(a1);
+ \draw[flow] (b1)--(a1);
+ \draw[shared] (w)--(a1);
+ \draw[flow] (a1)--(h1);
+ \draw[flow] (x2)--(a2);
+ \draw[flow] (b2)--(a2);
+ \draw[shared] (w)--(a2);
+ \draw[flow] (a2)--(h2);
+ \draw[flow] (h1)--(o1);
+ \draw[flow] (v1)--(o1);
+ \draw[flow] (h2)--(o2);
+ \draw[flow] (v2)--(o2);
+ \draw[flow] (o1)--(yhat);
+ \draw[flow] (o2)--(yhat);
+ \draw[flow] (yhat)--(L);
+ \draw[flow] (ystar)--(L);
+
+ \path[draw=black!55,fill=diagramgray,rounded corners=0.9mm]
+   (10.15,3.18) rectangle (10.63,3.36);
+ \node[label,anchor=west] at (10.81,3.27) {data source};
+ \path[draw=diagramorange!80!black,fill=diagramorange,rounded corners=0.9mm]
+   (10.15,2.68) rectangle (10.63,2.86);
+ \node[label,anchor=west] at (10.81,2.77) {parameter source};
+ \path[draw=courseblue,fill=diagramblue,rounded corners=0.15pt]
+   (10.15,2.18) rectangle (10.63,2.36);
+ \node[label,anchor=west] at (10.81,2.27) {computed node};
+\end{tikzpicture}%
+}
+\caption{A scalar computation graph for the network in
+\cref{ex:shared-weight-network}. The inference subgraph ends at $\widehat y$;
+the target $y^\star$ and loss node $L$ extend the graph for training. Capsules
+are source nodes, rectangles are computed nodes, and each arrow states that
+the destination reads the value stored at the source. The two orange arrows
+leave the same parameter node $w$; they do not represent two copies of the
+parameter, and the orange color only highlights that sharing. Every arrow
+carries a value during the forward pass. Backpropagation traverses the same
+dependencies in the reverse direction.}
+\label{fig:shared-weight-network}
+\end{figure}
+
+For the shared parameter in \cref{fig:shared-weight-network}, the two outgoing
+edges give
+\begin{equation}
+ \begin{aligned}
+ \overline w
+ &=\overline z_{a_1\to w}+\overline z_{a_2\to w}\\
+ &=\overline a_1x_1+\overline a_2x_2\\
+ &=\overline h_1\,\phi'(wx_1+b_1)x_1
+   +\overline h_2\,\phi'(wx_2+b_2)x_2.
+ \end{aligned}
+ \label{eq:shared-scalar-weight}
+\end{equation}
+\cref{eq:shared-scalar-weight} is parameter sharing in its simplest
+form. One parameter node has one adjoint, and that adjoint is the sum of the
+contributions from every use of the parameter.
+
+
+\section{Other training workloads\suppmark}
+\label{sec:other-training}
+
+The same graph analysis separates computations on supplied inputs from
+sequential generation in reinforcement learning and diffusion. These
+applications extend the classroom comparison.
+
+\subsection{Rollouts and updates in autoregressive reinforcement learning\suppmark}
+\label{sec:rl-accelerators}
+
+Online reinforcement learning repeatedly generates new trajectories, obtains
+feedback, and updates the policy. For a transformer language policy, the update
+can process all recorded token positions in parallel within a layer, just as
+in supervised training. Generating those tokens first requires a sequential
+rollout. An accelerator must therefore execute two different policy workloads
+in each iteration, in addition to computing the feedback.
+
+Recall the policy-gradient setup from \href{lecture20.pdf}{Lecture~20}.
+Hold the rollout parameters $\theta_{\rm old}\in\Theta$ fixed while generating
+$n$ independent length-$T$ responses. To isolate the response-length dependence,
+suppose each response starts from the supplied token $x_0$. A longer prompt
+also requires a forward evaluation of the prompt, called \emph{prefill}.
+At each position, sample the next token according to
+\begin{equation}
+ X_t^{(i)}\sim p_{\theta_{\rm old}}
+   (\,\cdot\mid X_{<t}^{(i)}),
+ \qquad i=1,\ldots,n,\quad t=1,\ldots,T.
+ \label{eq:on-policy-rollout-chain}
+\end{equation}
+Here $X_{<t}^{(i)}$ includes the fixed initial token. The next policy evaluation
+needs the token just sampled, so the rollout has $T$ dependent decoding rounds.
+Different responses advance independently, but consecutive tokens of one
+response do not.
+
+After collection, write the recorded tokens as $x_t^{(i)}$ and let
+$\widehat A_t^{(i)}\in\R$ be fixed advantage estimates: reward-based weights
+that indicate whether an action was better or worse than its baseline.
+A policy-gradient step at $\theta_{\rm old}$ differentiates the surrogate
+$F_n:\Theta\to\R$ given by
+\begin{equation}
+ F_n(\theta)=-\frac1n\sum_{i=1}^n\sum_{t=1}^T
+ \widehat A_t^{(i)}\log p_\theta(x_t^{(i)}\mid x_{<t}^{(i)}).
+ \label{eq:rl-fixed-batch-surrogate}
+\end{equation}
+Every token and weight in this expression is now fixed. A causal transformer
+computes all the log probabilities in one full-sequence forward pass, and
+backpropagation computes their weighted gradient. No derivative passes through
+the sampling or feedback calculation. PPO changes the surrogate, using
+probability ratios and clipping, and can make several updates on the recorded
+batch; the same full-sequence policy evaluations supply those updates.
+A recurrent policy still requires its hidden-state chain in each pass.
+\Cref{fig:rl-accelerator-phases} shows where the transformer gains and loses
+parallelism.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+ >=Latex,
+ data/.style={draw=black!65,rounded corners=3mm,fill=diagramgray,
+   minimum width=9mm,minimum height=6mm,font=\scriptsize,align=center},
+ computed/.style={draw=courseblue,rounded corners=0.8pt,fill=diagramblue,
+   minimum width=15mm,minimum height=7mm,font=\scriptsize,align=center},
+ flow/.style={->,black!60,line width=0.55pt},
+ grad/.style={->,signalred,line width=0.65pt},
+ title/.style={font=\small\bfseries},
+ note/.style={font=\scriptsize,align=center}
+]
+\node[title] at (3.3,4.45) {Rollout: $T$ sequential rounds, $n$ parallel responses};
+\foreach \t in {1,2,3,4} {
+  \node[note] at ({2.1*(\t-1)},3.70) {round $\t$};
+}
+\foreach \i/\yy in {1/2.85,2/1.55} {
+  \node[data] (prompt\i) at (-2.0,\yy) {$x_0$};
+  \foreach \t in {1,2,3,4} {
+    \node[computed] (token\i\t) at ({2.1*(\t-1)},\yy)
+      {sample $x_\t^{(\i)}$};
+  }
+  \draw[flow] (prompt\i.east)--(token\i1.west);
+  \draw[flow] (token\i1.east)--(token\i2.west);
+  \draw[flow] (token\i2.east)--(token\i3.west);
+  \draw[flow] (token\i3.east)--(token\i4.west);
+}
+\node[computed,minimum width=20mm,minimum height=10mm] (feedback)
+  at (8.8,2.20) {evaluate feedback\\and advantages};
+\draw[flow] (token14.east)--([yshift=2mm]feedback.west);
+\draw[flow] (token24.east)--([yshift=-2mm]feedback.west);
+\node[data,minimum width=24mm,minimum height=11mm] (batch)
+  at (8.8,-0.75) {recorded tokens\\and advantages};
+\draw[flow] (feedback.south)--(batch.north);
+\node[title] at (2.2,0.80) {Update: all $nT$ token positions available};
+\node[computed,minimum width=31mm,minimum height=11mm] (policy)
+  at (4.1,-0.75) {full-sequence transformer\\log probabilities};
+\node[computed,minimum width=19mm,minimum height=8mm] (loss)
+  at (0,-0.75) {weighted loss $F_n(\theta)$};
+\node[data,draw=diagramorange!80!black,fill=diagramorange] (theta)
+  at (4.1,-2.15) {$\theta$};
+\draw[flow] (batch.west)--(policy.east)
+  node[midway,below,font=\scriptsize] {tokens};
+\draw[flow] (7.0,-0.75)--(7.0,0.20)--(0,0.20)--(loss.north);
+\fill[black!60] (7.0,-0.75) circle (1pt);
+\node[font=\scriptsize,fill=white,inner sep=1.5pt] at (3.5,0.20)
+  {fixed advantages $\widehat A_t^{(i)}$};
+\draw[grad] (policy.west)--(loss.east);
+\draw[grad] (theta.north)--(policy.south);
+\node[note] at (0,-2.15) {Backpropagate to $\theta$\\along the red dependencies.};
+\end{tikzpicture}
+\caption{One rollout--update iteration, drawn for $n=2$ responses of length
+$T=4$. Each sampling box includes a policy evaluation on the prefix generated
+so far. The upper panel is a schedule of stochastic calls, not a graph through
+which derivatives are taken. The lower panel is the update graph. As in
+\cref{fig:teacher-forcing-graphs}, red arrows point forward along dependencies
+used in the backward calculation; fixed-data arrows are gray. The feedback
+calculation supplies the fixed weights $\widehat A_t^{(i)}$ in the lower panel.
+Rollout parameters and the stored prefixes are omitted from the upper panel.}
+\label{fig:rl-accelerator-phases}
+\end{figure}
+
+\paragraph{Arithmetic cost.}
+Use the same width-$d$ transformer layer as in
+\cref{prop:layer-work-span}. During rollout, a \emph{key--value cache} retains
+the keys and values of earlier positions. The next call computes only the new
+position's projections and its attention to that cache. For a prefix of length
+$t$, the per-response layer work is $\Theta(d^2+td)$. Therefore the policy work
+for collecting a batch and for one forward-and-backward update on that batch
+has the respective orders
+\begin{equation}
+ \begin{aligned}
+ \mathsf W_{\rm rollout}
+   &=n\sum_{t=1}^T\Theta(d^2+td)
+     =\Theta\bigl(n(Td^2+T^2d)\bigr),\\
+ \mathsf W_{\rm update}
+   &=\Theta\bigl(n(Td^2+T^2d)\bigr).
+ \end{aligned}
+ \label{eq:rl-policy-work}
+\end{equation}
+These are per-layer counts; they exclude the feedback computation. For a
+simple FLOP comparison, suppose matrix products dominate, all parameters are
+trained, and both rollout and full-sequence kernels omit masked attention
+entries. Write $F$ for the cost of one full-sequence forward pass on the batch.
+Cached rollout performs essentially the same products, one token row at a
+time. The two products in \cref{eq:gemm-edge-contributions} cost roughly
+$2F$ more in the backward pass. In this accounting, supervised training costs about
+$3F$, whereas collecting the batch and making one RL update costs about
+$F+3F=4F$ in policy operations. Each additional update adds another training
+pass. Reward-model evaluation, a critic used to estimate advantages, a
+reference policy used for a KL penalty, or a verifier such as a program-test
+runner adds its own cost when required by the learning method.
+
+\paragraph{Elapsed time and accelerator use.}
+The rollout's policy work is divided into $T$ dependent rounds. At a given
+round, a dense projection processes $n$ new token rows; during the update,
+the corresponding projection can process $nT$ rows together. The larger
+update matrix can reuse loaded weights across many more rows. A small rollout
+batch may instead spend much of its time loading weights and reading the
+sequence-specific caches. Increasing $n$ exposes more independent work and
+weight reuse, but the cache itself occupies $\Theta(nTd)$ scalar entries per
+layer. \Cref{sec:cached-decoding} quantifies the associated data movement.
+
+For a schedule that completes collection and feedback before updating, elapsed
+time is the sum of the times for these three phases. Each phase has its own
+work, span, and memory traffic, so the $4F$ versus $3F$ arithmetic comparison
+is not a runtime ratio. A costly verifier can dominate feedback; sequential
+decoding or memory traffic can dominate rollout; repeated gradient passes can
+dominate the update. Online RL repeatedly pays the collection and feedback
+costs, while supervised learning starts with an available data set. The
+accelerator advantage of full-sequence transformer training applies to the RL
+update, not to the preceding token-generation chain.\endnote{Other feedback
+schedules. Scheduled sampling sometimes supplies an observed previous token
+and sometimes a model-generated token. Updating parameters before a trajectory
+ends creates additional dependencies from earlier updates to later actions.
+Within a block whose token inputs are already fixed, a transformer can process
+positions in parallel; feedback between blocks still orders the blocks.}
+
+\subsection{Diffusion training and generation\suppmark}
+\label{sec:diffusion-accelerators}
+
+Standard diffusion training also evaluates a network on supplied inputs;
+it does not generate a sample by running the reverse diffusion chain before
+each update. For a fixed noise-predictor architecture, increasing the number
+$K$ of available noise levels therefore does not multiply the training work
+or span by $K$.
+Recall the direct-noising construction from \href{lecture23.pdf}{Lecture~23}.
+Let $(\overline\alpha_j)_{j=1}^K$ be fixed coefficients in $[0,1]$ and set
+$\overline\beta_j=1-\overline\alpha_j$. Let $X_0\in\R^m$ be a clean random
+example, sample $J$ uniformly from $\{1,\ldots,K\}$ independently of $X_0$,
+and draw $Z\sim\cN(0,I_m)$ independently of
+$(X_0,J)$. Direct noising forms
+\begin{equation}
+ X_J=\sqrt{\overline\alpha_J}X_0
+ +\sqrt{\overline\beta_J}Z.
+ \label{eq:diffusion-direct-noising}
+\end{equation}
+A noise predictor
+$\varepsilon_\theta:\R^m\times\{1,\ldots,K\}\to\R^m$ is trained with the
+one-example loss
+\begin{equation}
+ \ell\bigl(\theta,(X_0,J,Z)\bigr)
+ =\left\|Z-\varepsilon_\theta(X_J,J)\right\|^2.
+ \label{eq:diffusion-training-loss}
+\end{equation}
+Direct noising replaces the $J$ steps needed to reach the sampled level by one elementwise
+calculation. The reverse sampling chain is outside the training graph.
+
+Let $\mathsf W_{\rm net}$ and $\mathsf D_{\rm net}$ be the work and span of
+one forward and backward evaluation of the noise predictor. Direct noising and
+the squared loss add $\Theta(m)$ work and $O(\log m)$ span per example. Under
+the scalar work model and balanced reductions, a batch of $n$ independent
+examples therefore has
+\begin{equation}
+ \mathsf W_{\rm step}=\Theta\bigl(n(\mathsf W_{\rm net}+m)\bigr),
+ \qquad
+ \mathsf D_{\rm step}
+ =O(\mathsf D_{\rm net}+\log n+\log m).
+ \label{eq:diffusion-training-work-span}
+\end{equation}
+The $\log n$ term accounts for a balanced reduction of per-example parameter
+contributions. The bounds contain no factor $K$. Different examples may use
+different noise levels, and the shared parameter adjoint sums their
+contributions according to \cref{eq:tensor-graph-chain-rule}.
+
+The remaining accelerator properties depend on the noise-predictor
+architecture. A \emph{diffusion transformer} applies a transformer to $P$
+image or latent patches. Its per-layer work has the same form
+$\Theta(Pd^2+P^2d)$ as \cref{eq:attention-work}, and its forward and backward
+passes use the same dense matrix kernels. A \emph{convolutional U-Net} is a
+multiresolution convolutional predictor with skip connections between matching
+resolutions. Its convolutions have substantial data reuse, while its
+high-resolution activations, skip connections, normalization, and resolution
+changes can require substantial activation storage and data movement.
+
+Diffusion generation instead evaluates the predictor repeatedly. For a
+$K$-step sampler, the generated states $Y_j\in\R^m$ form the chain
+\begin{equation}
+ Y_K\longrightarrow Y_{K-1}\longrightarrow\cdots\longrightarrow Y_0.
+ \label{eq:diffusion-sampling-chain}
+\end{equation}
+Each denoising step remains parallel across pixels or patches, but the $K$
+network evaluations must occur in sequence. Generation therefore requires
+$K$ forward predictor evaluations, compared with one forward and backward
+evaluation per training example. A sampler using fewer denoising steps pays
+for that smaller number of evaluations. Thus diffusion training and a
+transformer update on a recorded sequence both expose parallel input positions;
+their generation procedures reintroduce sequential dependence, across noise
+levels or generated tokens respectively.
+
+
+\section{Dense matrix kernels and the roofline bound\suppmark}
+\label{sec:roofline}
+\label{sec:dense-matrix}
+
+The transformer graph supplies many concurrently executable operations. High
+throughput also requires the matrix kernels to reuse data instead of repeatedly
+moving the same operands from slow memory. We now apply the arithmetic and
+movement bound in \cref{eq:throughput-bound} to the dense matrix products that
+implement the forward and backward edges.
+
+\subsection{Scheduling the matrix kernels\suppmark}
+\label{sec:transformer-kernel-schedule}
+
+We now expand the transformer-layer boxes used in the preceding comparisons
+to identify the kernels an accelerator must execute. The forward computations
+in self-attention include dense matrix products.
+The reverse-mode updates obtained by differentiating those products are also
+dense matrix products, with factors transposed and reordered. For one sequence,
+let $H\in\R^{T\times d}$ be the input to an attention head of width $d_h$.
+The head's parameter matrices $W_Q,W_K,W_V\in\R^{d\times d_h}$ give the
+query, key, and value arrays
+\[
+ Q=HW_Q,\qquad K=HW_K,\qquad V=HW_V,
+ \qquad Q,K,V\in\R^{T\times d_h}.
+\]
+These three products can run concurrently because each reads the already
+available $H$ and parameters. Suppress the causal mask and scale temporarily.
+The rowwise softmax is the map
+\[
+ \softmax_{\rm row}:\R^{T\times T}\longrightarrow\R^{T\times T}
+\]
+that applies the vector softmax to each row. The remaining head computations are
+\begin{equation}
+ S=QK^\top,
+ \qquad P=\softmax_{\rm row}(S),
+ \qquad O=PV.
+ \label{eq:attention-products}
+\end{equation}
+Here $S,P\in\R^{T\times T}$ and $O\in\R^{T\times d_h}$.
+The product rules give
+\begin{equation}
+ \overline Q=\overline S K,
+ \quad
+ \overline K=\overline S^\top Q,
+ \quad
+ \overline P=\overline O V^\top,
+ \quad
+ \overline V=P^\top\overline O,
+ \label{eq:attention-product-backward}
+\end{equation}
+with the factor $1/\sqrt{d_h}$ restored in the first two expressions when
+$S=QK^\top/\sqrt{d_h}$. One legal forward schedule computes the three
+projections, then $S$, then $P$, then $O$. Within each product or rowwise
+operation, many entries can be computed concurrently.
+
+For the backward schedule, first wait for $\overline O$ from the subsequent
+computation. Compute $\overline P$ and $\overline V$ in parallel using the
+saved $V$ and $P$. The rowwise softmax backward operation reads $P$ and
+$\overline P$ to compute $\overline S$, using row reductions and elementwise
+products. Then $\overline Q$ and $\overline K$ can be computed in parallel
+using saved $K$ and $Q$. Finally, apply the matrix-product reverse rule to
+the three projections to obtain their parameter gradients and sum their
+contributions to $\overline H$. The $V$ projection's reverse operation can
+start earlier, as soon as $\overline V$ is ready.
+
+Thus the boxes in \cref{fig:teacher-forcing-graphs} can be expanded into an
+executable forward-and-backward graph by the construction in
+\cref{sec:forward-backward-graph}. A matrix product is itself a graph of scalar
+operations, not one instruction for one arithmetic unit. Choosing blocks of
+that graph to execute together and retaining their operands in fast memory
+determines the data reuse analyzed next.
+
+\subsection{Arithmetic intensity and the roofline bound\suppmark}
+
+Consider
+\begin{equation}
+ C=AB,
+ \qquad
+ A\in\R^{m\times k},
+ \quad B\in\R^{k\times r},
+ \quad C\in\R^{m\times r}.
+ \label{eq:gemm}
+\end{equation}
+The standard algorithm performs $mkr$ multiply--accumulate operations, or
+approximately $2mkr$ floating-point operations when a multiplication and an
+addition are counted separately. The computations of different entries and
+different partial sums expose substantial parallel work.
+
+The reverse-edge contributions in
+\cref{eq:gemm-edge-contributions} are computed by two further dense matrix
+products. The forward product and the two backward products are therefore
+instances of the same dense matrix kernel.
+
+Suppose one scalar occupies $s$ bytes. Reading each input once and writing the
+output once would move
+\begin{equation}
+ \mathsf Q_{\rm compulsory}=s(mk+kr+mr)
+ \label{eq:gemm-compulsory-traffic}
+\end{equation}
+bytes. The corresponding \emph{ideal arithmetic intensity} is
+\begin{equation}
+ \cI_{\rm ideal}
+ =\frac{2mkr}{s(mk+kr+mr)}
+ \quad\text{floating-point operations per byte}.
+ \label{eq:gemm-ideal-intensity}
+\end{equation}
+For square $m\times m$ matrices, this value is $2m/(3s)$. Larger matrices can
+therefore provide more arithmetic for each compulsory byte. A tiled
+implementation loads blocks into fast memory and reuses their entries across
+many multiply--accumulate operations; additional transfers are required when
+the blocks do not all fit at once.
+\cref{ex:l25-tiled-matmul} derives the traffic of a tiled schedule and
+uses a stated communication lemma to show that the schedule has the best
+possible asymptotic traffic among classical matrix-multiplication algorithms.
+
+The \emph{arithmetic intensity} of an actual implementation is
+\begin{equation}
+ \cI=\frac{F}{\mathsf Q}.
+ \label{eq:arithmetic-intensity}
+\end{equation}
+Substituting $\mathsf Q=F/\cI$ into \cref{eq:throughput-bound} gives the
+roofline form.
+
+\begin{proposition}[Roofline bound]
+\label{prop:roofline}
+For a kernel with arithmetic intensity $\cI$ on hardware with peak arithmetic
+rate $R$ and memory bandwidth $B$,
+\begin{align}
+ t
+ &\ge
+ \max\left\{
+ \frac{F}{R},
+ \frac{\mathsf Q}{B}
+ \right\},
+ \label{eq:roofline-time}\\
+ \frac{F}{t}
+ &\le
+ \min\left\{
+ R,
+ B\cI
+ \right\}.
+ \label{eq:roofline-rate}
+\end{align}
+Within this model, a kernel with
+$\cI<R/B$ is \emph{memory-bound}; a kernel with $\cI>R/B$ is
+\emph{compute-bound}.
+\end{proposition}
+
+Dense matrix multiplication can have high intensity because each loaded entry
+participates in many products. Elementwise transformations usually perform
+only a fixed number of operations per loaded scalar, so their intensity stays
+bounded as matrices grow. Kernel fusion can increase intensity by keeping an
+intermediate value in fast memory instead of writing it to device memory and
+reading it again.
+
+The activation matrix $H^\ell\in\R^{nT\times d}$ from
+\cref{eq:layer-map} places examples and positions on one matrix axis. Query,
+key, value, output, and feed-forward projections multiply this activation or
+another activation by a shared weight matrix. Batching positions makes the
+products large enough to expose data reuse and many independent output tiles.
+The backward products in \cref{eq:gemm-edge-contributions} have the same
+property.
+
+\subsection{Training and cached-decoding traffic\suppmark}
+\label{sec:cached-decoding}
+
+\Cref{sec:generation} explained which key and value rows a cached decode
+step reuses. The resource question is how much arithmetic accompanies each
+byte read from that cache. Let $d_h$ be the head width and $t$ the current
+prefix length. Recall that one scalar occupies
+$s$ bytes. When the key--value cache lies on the slow side of the selected
+memory boundary, even an ideal schedule that reads every required cache entry
+once has
+\begin{equation}
+ F_{\rm attn}=\Theta(td_h),
+ \qquad
+ \mathsf Q_{\rm cache}=\Theta(std_h),
+ \qquad
+ \cI_{\rm attn}=\frac{F_{\rm attn}}{\mathsf Q_{\rm cache}}
+ =\Theta(1/s).
+ \label{eq:cached-decode-intensity}
+\end{equation}
+The arithmetic count includes the query--key products and weighted sums for
+one head; the traffic count includes the stored keys and values. The intensity
+in \cref{eq:cached-decode-intensity} does not increase with the prefix length.
+
+\Needspace{5\baselineskip}
+Training and prefill instead apply shared weight matrices to many position
+rows, allowing a loaded weight tile to be reused across those rows. Batching
+decode requests can provide the same reuse for the projection matrices. The
+cache rows are sequence-specific, so batching does not reuse them in the same
+way. Cached attention therefore retains the sequential token-selection chain
+and can be limited by cache bandwidth, even when teacher-forced training of
+the same transformer uses the arithmetic units efficiently.
+
+
+\section{Controlling data movement: exact attention\suppmark}
+\label{sec:flash-attention}
+
+The abstract model records movement through $\mathsf Q$. Exact attention shows
+how two implementations of the same forward and backward calculations can
+have different values of $\mathsf Q$. For one head with sequence length $T$ and
+head width $d_h$, write
+\begin{equation}
+ S=\frac{QK^\top}{\sqrt{d_h}},
+ \qquad
+ P=\softmax_{\rm row}(S+M_{\rm causal}),
+ \qquad
+ O=PV,
+ \label{eq:exact-attention}
+\end{equation}
+where $Q,K,V,O\in\R^{T\times d_h}$ and
+$S,P,M_{\rm causal}\in\R^{T\times T}$. The mask $M_{\rm causal}$ sets
+unavailable scores to $-\infty$.
+
+A direct implementation writes the score matrix $S$ to device memory, reads
+it to form $P$, writes $P$, and reads $P$ for the product with $V$. The
+$\Theta(T^2)$ intermediate entries can dominate slow-memory traffic and
+activation storage even though the matrix products themselves are regular.
+Exact attention can be evaluated without storing either complete intermediate
+matrix.
+
+\subsection{Online softmax\suppmark}
+
+Fix one query row. Let its scores and value rows be $(s_j,v_j)$ for available
+sources $j$. After processing a set $A$ of sources, maintain
+\begin{equation}
+ m_A=\max_{j\in A}s_j,
+ \qquad
+ \ell_A=\sum_{j\in A}e^{s_j-m_A},
+ \qquad
+ z_A=\sum_{j\in A}e^{s_j-m_A}v_j.
+ \label{eq:online-softmax-state}
+\end{equation}
+The attention output for the processed sources is $z_A/\ell_A$. Suppose a new
+block $B$ is available. Define $m_B,\ell_B,z_B$ by the same formulas and set
+\begin{align}
+ m_{A\cup B}&=\max\{m_A,m_B\},
+ \label{eq:online-max-update}\\
+ \ell_{A\cup B}
+ &=e^{m_A-m_{A\cup B}}\ell_A
+   +e^{m_B-m_{A\cup B}}\ell_B,
+ \label{eq:online-normalizer-update}\\
+ z_{A\cup B}
+ &=e^{m_A-m_{A\cup B}}z_A
+   +e^{m_B-m_{A\cup B}}z_B.
+ \label{eq:online-output-update}
+\end{align}
+
+\begin{lemma}[The online update computes exact softmax attention]
+\label{lem:online-softmax}
+After any sequence of block updates, the quantities in
+\cref{eq:online-softmax-state} equal the maximum, shifted exponential sum,
+and shifted weighted sum over all processed scores. Consequently, after every
+source has been processed,
+\begin{equation}
+ \frac{z_{[T]}}{\ell_{[T]}}
+ =\sum_{j=1}^T\frac{e^{s_j}}{\sum_{r=1}^T e^{s_r}}v_j.
+ \label{eq:online-softmax-exact}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+For $j\in A$,
+$e^{s_j-m_{A\cup B}}=e^{m_A-m_{A\cup B}}e^{s_j-m_A}$, and the analogous
+identity holds for $j\in B$. Splitting the defining sums over $A$ and $B$
+gives \cref{eq:online-normalizer-update,eq:online-output-update}. Dividing the
+final weighted sum by the final normalizer cancels the common maximum shift
+and gives \cref{eq:online-softmax-exact}.
+\end{proof}
+
+The invariant permits a tiled algorithm. Load blocks of $K$ and $V$ and a
+block of $Q$ into fast on-chip memory, compute one score tile, and update the
+corresponding output rows and statistics. The complete $T\times T$ matrices
+$S$ and $P$ never need to enter slow memory.
+
+\begin{theorem}[I/O complexity of exact tiled attention]
+\label{thm:flash-io}
+Let fast memory hold $M_{\rm fast}$ scalar entries, and assume
+\begin{equation}
+ d_h\le M_{\rm fast}\le Td_h.
+ \label{eq:flash-memory-regime}
+\end{equation}
+The standard attention algorithm that materializes its score and probability
+matrices uses
+\begin{equation}
+ \Theta(Td_h+T^2)
+ \label{eq:standard-attention-io}
+\end{equation}
+slow-memory accesses. FlashAttention uses
+\begin{equation}
+ \Theta\left(\frac{T^2d_h^2}{M_{\rm fast}}\right)
+ \label{eq:flash-attention-io}
+\end{equation}
+slow-memory accesses and performs $\Theta(T^2d_h)$ arithmetic operations.
+The same I/O orders hold for the respective backward passes.
+\end{theorem}
+
+Multiplying the access counts by the number of bytes per scalar gives their
+contribution to the resource count $\mathsf Q$.
+When $T\gg d_h$ and $M_{\rm fast}\gg d_h^2$, the ratio between the dominant
+terms in \cref{eq:standard-attention-io,eq:flash-attention-io} is of order
+$M_{\rm fast}/d_h^2$. Tiling reduces data movement while preserving the exact
+attention function and its quadratic arithmetic work. The algorithm stores
+the output and rowwise softmax statistics. During the backward pass, it
+recomputes score and probability tiles from $Q,K,V$ instead of retaining a
+quadratic activation matrix.
+
+\section{Controlling storage: activation recomputation\suppmark}
+\label{sec:checkpointing}
+
+The resource count $\mathsf S$ includes the values retained from the forward
+calculation to evaluate reverse-edge contributions. For example, the formula
+$\overline Z_{C\to B}=A^\top\overline C$ in
+\cref{eq:gemm-edge-contributions} needs the input $A$ when the backward pass
+reaches that matrix product. Keeping every activation avoids repeated
+arithmetic but can exceed device-memory capacity.
+
+For $L$ transformer layers, a baseline hidden-state tensor contains
+$\Theta(nTd)$ scalars per layer, so retaining one such tensor from every layer
+uses $\Theta(nTLd)$ scalars. Attention and feed-forward intermediates add to
+that total. FlashAttention removes a particular quadratic intermediate;
+\emph{activation checkpointing} trades additional forward work for a broader
+reduction in stored activations.
+
+\begin{proposition}[Square-root checkpointing tradeoff]
+\label{prop:sqrt-checkpointing}
+Consider a chain of $L$ layers whose retained activation at each boundary has
+size $A$. Divide the chain into segments of $k$ layers, store each segment
+boundary, and recompute the internal activations of one segment when its
+backward pass begins. The peak activation storage is
+\begin{equation}
+ O\left(A\left(\frac{L}{k}+k\right)\right).
+ \label{eq:checkpoint-memory}
+\end{equation}
+Choosing $k=\lceil\sqrt L\rceil$ gives $O(A\sqrt L)$ storage, and every layer
+requires at most one additional forward evaluation.
+\end{proposition}
+
+\begin{proof}
+There are $O(L/k)$ stored segment boundaries. Recomputing one segment creates
+at most $O(k)$ internal activations before that segment is differentiated.
+Only one segment needs those internal activations at a time. Their combined
+storage gives \cref{eq:checkpoint-memory}, whose two terms balance at
+$k\asymp\sqrt L$. Recomputing each segment once repeats each forward layer at
+most once.
+\end{proof}
+
+Checkpointing increases $F$ while decreasing peak $\mathsf S$ and potentially
+decreasing $\mathsf Q$. The exchange is favorable when memory capacity is the
+feasibility constraint or when the decrease in the movement term
+$\mathsf Q/B$ outweighs the added arithmetic term $F/R$.
+
+Numerical format changes the same accounting. If a scalar uses fewer bytes,
+more activations fit in memory and the bandwidth term can decrease; matrix
+units may also supply a higher arithmetic rate for that format. Training still
+needs accurate accumulation and numerically stable nonlinear operations.
+Online softmax maintains a running maximum precisely so that exponentials are
+formed after an appropriate shift. Mixed-precision implementations commonly
+store or multiply in a low-precision format while accumulating selected sums
+in a higher-precision format.
+
+\section{Distributed training adds communication\suppmark}
+\label{sec:distributed}
+
+The data-parallel graph in \cref{sec:data-parallelism} can be distributed
+across devices. A single device has finite arithmetic throughput and memory
+capacity. Training
+larger batches or models therefore distributes the computation across several
+devices. If $\mathsf Q_{\rm net}$ bytes must cross an interconnect with
+effective bandwidth $B_{\rm net}$, then the throughput bound gains another
+term:
+\begin{equation}
+ t
+ \ge
+ \max\left\{
+ \frac{F}{R},
+ \frac{\mathsf Q}{B},
+ \frac{\mathsf Q_{\rm net}}{B_{\rm net}}
+ \right\}.
+ \label{eq:distributed-resource-bound}
+\end{equation}
+Collective operations also incur latency and synchronization costs, especially
+when messages are small or devices finish at different times.
+
+The main parallelization schemes partition different axes of the same training
+graph.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.22}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.17\textwidth}
+>{\raggedright\arraybackslash}p{0.25\textwidth}
+>{\raggedright\arraybackslash}p{0.27\textwidth}
+>{\raggedright\arraybackslash}p{0.20\textwidth}}
+\toprule
+Method & Partitioned object & Principal communication & Resource gained\\
+\midrule
+Data parallelism
+& Training examples in a batch
+& Combine parameter gradients after the local backward passes
+& More batch arithmetic throughput\\
+Tensor parallelism
+& Rows or columns of weight and activation matrices
+& Combine partial matrix products within transformer layers
+& Less parameter and arithmetic work per device\\
+Pipeline parallelism
+& Consecutive groups of layers
+& Send boundary activations and their adjoint arrays
+& Less layer state per device\\
+Sharded data parallelism
+& Optimizer state, gradients, and possibly parameters
+& Gather needed parameter shards and reduce gradient shards
+& Less replicated model state per device\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Data parallelism preserves the layer computations on each device and is
+effective while gradient communication can be overlapped or amortized.
+Tensor parallelism introduces collectives inside layers and is useful when a
+single layer or its state does not fit on one device. Pipeline parallelism
+preserves the computation within each stage but can leave stages idle unless
+enough microbatches are in flight. Sharding reduces replicated state at the
+price of additional communication. Large training runs combine these axes
+because no single partition controls arithmetic, memory, and communication
+simultaneously.
+
+For any proposed configuration, the memory feasibility condition is
+\begin{equation}
+ M_{\rm device}
+ \ge
+ M_{\rm parameters}+M_{\rm gradients}+M_{\rm optimizer}
+ +M_{\rm activations}+M_{\rm temporary}.
+ \label{eq:device-memory-budget}
+\end{equation}
+Parameter sharding reduces some terms; checkpointing and I/O-aware attention
+reduce activation or temporary terms; smaller numerical formats reduce several
+terms together. The time bound in \cref{eq:distributed-resource-bound} then
+checks whether the feasible configuration also supplies useful throughput.
+
+\section{What the resource account explains\suppmark}
+\label{sec:conclusion}
+
+Transformer training matches accelerators through a complete forward and
+backward computation pattern. Teacher forcing removes feedback through
+selected tokens, and the absence of a recurrent hidden-state edge makes
+positions a parallel axis within each transformer layer. Dense linear maps
+turn the dominant layer work into matrix products. The same matrix products
+reappear in reverse mode. Tiling and online reductions increase reuse in fast
+memory, while recomputation exchanges abundant arithmetic for scarce storage
+or bandwidth. Distributed methods partition the remaining batch, matrix,
+layer, and state axes.
+
+The account also locates the remaining costs. Full attention retains
+$\Theta(T^2d)$ arithmetic work even when FlashAttention removes quadratic
+slow-memory storage. Cached decoding avoids recomputing earlier activations,
+but each step reads growing key--value state with arithmetic intensity bounded
+independently of the prefix length. Transformer layers and autoregressive
+decode steps remain sequential. Large training runs must communicate gradients,
+parameter shards, partial products, or activations. Reduced precision changes
+throughput and memory together with numerical error. Hardware suitability
+explains how the training recipe can absorb large amounts of computation.
+
+
+\section{Take-home messages}
+\label{sec:take-home}
+
+\begin{itemize}[leftmargin=*]
+\item An accelerator provides parallel arithmetic and a memory hierarchy.
+A schedule specifies transfers, addresses, and arithmetic instructions.
+Work and span bound arithmetic steps; arithmetic rate and bandwidth bound
+elapsed seconds.
+\item A straight-line program chooses an order of assignments. Its
+computation graph records dependencies and exposes independent operations.
+Different graphs for the same function can have different span and storage
+requirements.
+\item For $A\in\R^{m\times d}$, direct $Ax$ has work $m(2d-1)$ and balanced
+span $1+\lceil\log_2 d\rceil$. Output coordinates are independent; reductions
+within a coordinate account for the depth.
+\item A full-sequence transformer layer has span $O(1+\log d+\log T)$,
+whereas the direct recurrent graph has span $\Theta(T(1+\log d))$.
+Attention's smaller span gives more potential parallelism across positions,
+at the cost of quadratic attention work. Cached generation still requires
+sequential token-selection rounds.
+\item Backpropagation evaluates an adjoint graph using local derivatives,
+saved forward values, and sums of reverse-edge contributions. The two
+architectures retain their respective work--span orders in backward
+computation. Teacher forcing supplies all token inputs, making the
+transformer's full-sequence parallelism available during training.
+\item Data parallelism creates independent copies with shared parameter
+sources. Their work multiplies by $n$, their individual depths remain
+unchanged, and final loss and gradient reductions add $O(\log n)$ depth.
+\end{itemize}
+
+The starred sections extend this account to incremental decoding costs,
+other training workloads, matrix data reuse, exact tiled attention,
+activation recomputation, and communication between devices.
+
+\printendnotes
+
+
+\section*{Bibliographical notes}
+
+The work and span comparison follows the computational discussion of
+\citet{vaswani2017attention}. Their table counts bulk operations and gives
+self-attention a constant number of sequential stages per layer. The scalar
+reduction model in \cref{prop:layer-work-span} makes the logarithmic span within
+those stages explicit.
+The reverse-mode and batch work--span propositions are elementary counts
+for the explicitly stated scalar graphs.
+\citet{gu2023mamba} discuss parallel scans for structured state-space models;
+their computation methods explain why a direct recurrent graph's span should
+not be read as a lower bound for all state-space implementations.
+NVIDIA's \href{https://nvidia.github.io/cccl/unstable/cub/api/classcub_1_1BlockReduce.html}{CUB block-reduction documentation}
+illustrates a practical sum reduction with several input terms per thread and
+parallel combination across threads. The documentation discusses how local
+storage requirements affect the useful amount of work assigned to each thread.
+
+\citet{bengio2015scheduled} describe teacher forcing for recurrent sequence
+prediction and scheduled sampling, which replaces selected observed inputs by
+model-generated inputs. \citet{schulman2017ppo} formulate PPO as alternating
+between sampling trajectories through environment interaction and optimizing a
+surrogate objective on the sampled data. The rollout--update distinction in
+\cref{sec:rl-accelerators} applies that separation to the computation graph of
+an autoregressive policy. \citet{sheng2024hybridflow} describe the corresponding
+generation, feedback-preparation, and learning phases in a distributed RLHF
+system, including their different computation and memory requirements.
+
+\citet{ho2020ddpm} give the sampled-noise-level training objective and the
+sequential denoising sampler used in \cref{sec:diffusion-accelerators}.
+\citet{peebles2023dit} replace a convolutional U-Net predictor by a transformer
+on latent image patches. The work and span counts here apply the lecture's
+abstract machine to those training and generation computations.
+
+\citet{williams2009roofline} introduced the roofline model based on peak
+arithmetic rate, memory bandwidth, and operational intensity. The term
+\emph{arithmetic intensity} is now common in machine-learning systems work.
+\citet{jouppi2017tpu} give a concrete example of a domain-specific neural-
+network accelerator organized around a large matrix multiply unit and
+software-managed on-chip memory.
+
+\Cref{lem:online-softmax,thm:flash-io} follow the exact tiling and I/O analysis
+of \citet{dao2022flashattention}. Their theorem counts transfers between
+high-bandwidth device memory and on-chip SRAM, with fast-memory capacity
+measured in scalar entries. Their experiments also show that fewer transfers
+can reduce runtime even when recomputation increases the floating-point count.
+
+The square-root checkpointing schedule in
+\cref{prop:sqrt-checkpointing} is the basic chain construction developed by
+\citet{chen2016sublinear}; more general computation graphs admit other
+checkpoint schedules. \citet{shoeybi2019megatron} develop intra-layer tensor
+parallelism for transformers, \citet{huang2019gpipe} develop microbatch
+pipeline parallelism with recomputation, and \citet{rajbhandari2020zero}
+partition optimizer, gradient, and parameter state in data-parallel training.
+
+\section*{Glossary}
+
+\begin{description}[style=nextline,leftmargin=1.5em,labelindent=0pt]
+\item[Accelerator]
+A processor designed for high throughput on a target family of numerical
+operations. Modern AI accelerators combine many parallel arithmetic units with
+a hierarchy of memories and specialized support for dense matrix products. The
+abstract model retains concurrency, finite arithmetic rate, and finite memory
+capacity and bandwidth.
+
+\item[Arithmetic unit]
+A hardware element that receives numerical operands, applies an arithmetic
+operation, and produces a result. One vector or matrix instruction on an actual
+accelerator accounts for many scalar operations. The abstract discrete-time
+view allows each of $p$ scalar units to complete at most one primitive
+operation per time step.
+
+\item[Kernel; tile; layout]
+A kernel is a program that runs on an accelerator. A tile is a small
+rectangular block of a larger array. An array's layout is the order in which
+its entries are stored in memory.
+
+\item[Fast memory; addressed instruction]
+Fast memory is the shared addressable array of $M$ bytes in the abstract
+machine. An addressed instruction specifies an arithmetic unit, a primitive
+operation, its input addresses in fast memory, and its output address there.
+
+\item[Discrete-time view; rate view]
+Two descriptions of the same abstract execution. The discrete-time view uses
+$p$ units and graph dependencies to count time steps. The rate view uses peak
+arithmetic rate $R$ and memory bandwidth $B$ to bound elapsed seconds.
+
+\item[Computation graph; computation equation]
+A computation graph is a directed acyclic graph in which every node has a
+variable name, every source node receives a supplied value, and every other
+node also has a fixed operation. An edge records that the operation at its
+destination reads the value stored at its source. A computation equation
+names a computed value on its left and applies the node's operation to its
+parent values on its right. One mathematical function can have several
+computation graphs because primitive operations can assemble the same result
+in different ways. In the value-labeled figures, capsules represent source
+values and lightly rounded rectangles represent computed values. The
+matrix--vector reduction tree labels primitive operation nodes directly.
+
+\item[Straight-line program]
+A finite sequence of assignments with no branches or loops. Each assignment
+applies a primitive operation to supplied values or previously computed
+values. A computation graph records the dependencies without choosing an
+order between independent assignments.
+
+\item[Execution schedule; memory schedule]
+An execution schedule assigns graph operations and their addressed
+instructions to arithmetic units and time steps while respecting dependencies.
+A memory schedule assigns operands and intermediate values to fast-memory
+locations and specifies transfers and residence times. Both schedules are
+choices made when implementing a fixed computation graph.
+
+\item[Work; span; storage; data movement]
+The resource counts $\mathsf W,\mathsf D,\mathsf S,\mathsf Q$: the number of
+primitive operations, the length of a longest dependency path, the peak bytes
+of live values, and the bytes transferred across a specified memory boundary.
+
+\item[Work--span bound]
+The lower bound $T_p\ge\max\{\mathsf W/p,\mathsf D\}$ for an execution on
+$p$ parallel arithmetic units.
+
+\item[Reduction; balanced binary reduction tree]
+A reduction combines a collection of values into one value by repeatedly
+applying a binary operation. A balanced binary reduction tree combines
+disjoint pairs at each level, allowing all operations within one level to run
+in parallel. A sum reduction uses addition.
+
+\item[Compute--bandwidth bound]
+The lower bound $t\ge\max\{F/R,\mathsf Q/B\}$ obtained from peak arithmetic
+rate $R$ and slow--fast memory bandwidth $B$.
+
+\item[Memory hierarchy]
+Several storage levels with different capacities and access rates. These notes
+select one boundary and represent storage on its two sides by an abstract fast
+address space and slow memory. The selected boundary determines $M$, $B$, and
+$\mathsf Q$.
+
+\item[Arithmetic intensity]
+The ratio of floating-point operations to bytes moved across a specified
+memory boundary.
+
+\item[Roofline bound]
+The upper bound
+$\min\{R,B\cI\}$ on attainable arithmetic rate obtained from peak arithmetic
+throughput, memory bandwidth, and arithmetic intensity.
+
+\item[Adjoint at a graph node]
+For a scalar node $v$, the adjoint
+$\overline z_v=\partial L/\partial z_v$ is the first-order sensitivity of the
+terminal loss to the value stored at that node. For a tensor-valued node,
+$\overline Z_v$ collects the corresponding entrywise sensitivities and has
+the same shape as $Z_v$. The adjoint is defined relative to both a graph
+location and a terminal loss.
+
+\item[Inference; batching]
+Inference evaluates a neural network with its parameters held fixed. Batching
+stacks independent inputs along an additional array axis so that their
+forward computations can be performed together.
+
+\item[Data parallelism]
+Independent computation on different examples with shared parameters.
+The examples' losses and parameter gradients are then averaged. Replication
+preserves each example's span; balanced averaging adds logarithmic depth in
+the number of examples.
+
+\item[Prefill; key--value cache; cached decode step]
+A prefill evaluates every supplied prompt position and stores each attention
+head's key and value rows. These stored rows form the key--value cache. A
+cached decode step evaluates only the newly appended position, reads the
+earlier key and value rows, and appends the new rows.
+
+\item[Backpropagation; reverse-edge contribution; optimizer update]
+Backpropagation traverses a computation graph in reverse and accumulates the
+adjoint at each node. For a forward edge $v\to u$, the reverse-edge
+contribution $\overline Z_{u\to v}$ is the contribution from child $u$ to the
+adjoint of parent $v$. An optimizer update is the separate operation that
+uses the parameter adjoints to change the parameters.
+
+\item[Backward computation graph; adjoint graph]
+The graph of operations that computes node adjoints from local derivatives,
+saved forward values, and reverse-edge contributions. The combined
+forward-and-backward graph includes both sets of operations and the
+dependencies between them.
+
+\item[Teacher forcing]
+Training an autoregressive model with every observed previous token supplied
+as input. Teacher forcing removes feedback from a selected model output to the
+next input. A causal transformer can then process all positions of one layer
+concurrently, while the direct recurrent graph retains its hidden-state chain.
+
+\item[Backpropagation through time]
+Backpropagation on an unrolled recurrent computation. The forward traversal
+follows the hidden states from earlier to later times, and the reverse
+traversal carries adjoint contributions from later to earlier times.
+
+\item[On-policy rollout; gradient update]
+An on-policy rollout samples actions from the current policy and records the
+resulting states and rewards. A subsequent gradient update treats the recorded
+trajectory as input data. Rollout steps remain sequential within one
+trajectory; the update graph depends on the policy architecture.
+
+\item[Diagram conventions]
+Capsules represent supplied values; rectangles represent computed values.
+In \cref{fig:forward-backward-graph}, backward operations have their own nodes:
+solid red arrows supply adjoints and dashed red arrows supply saved forward
+values. In \cref{fig:teacher-forcing-graphs,fig:rl-accelerator-phases}, only the
+forward dependencies are drawn, and red marks those used to propagate adjoints
+in the opposite direction. The captions specify the level of graph expansion.
+
+\item[High-bandwidth memory (HBM); on-chip SRAM]
+The larger device memory and the smaller, faster memory located near the
+arithmetic units in the FlashAttention I/O model.
+
+\item[Tiling]
+Partitioning arrays into blocks that fit in fast memory so that loaded entries
+can be reused before eviction.
+
+\item[Online softmax]
+An exact blockwise softmax calculation that maintains a running row maximum,
+shifted exponential sum, and shifted weighted sum.
+
+\item[Activation checkpointing]
+Storing selected forward activations and recomputing omitted activations when
+the backward pass needs them.
+
+\item[Data, tensor, and pipeline parallelism]
+Partitioning a training computation across examples, within matrix operations,
+or across consecutive groups of layers, respectively.
+
+\item[Sharded data parallelism]
+Data-parallel training in which optimizer state, gradients, or parameters are
+partitioned across devices instead of fully replicated.
+\end{description}
+
+\section{Exercises}
+\label{sec:exercises}
+
+\exerciseinstructions
+\setcounter{courseexercise}{0}
+\input{../exercises/l25-work-depth.tex}
+\input{../exercises/l25-matvec-memory.tex}
+\input{../exercises/l25-matrix-backprop.tex}
+\input{../exercises/l25-roofline.tex}
+\input{../exercises/l25-tiled-matmul.tex}
+\input{../exercises/l25-online-softmax.tex}
+\input{../exercises/l25-checkpointing.tex}
+
+\appendix
+\section{Formal computation graphs\suppmark}
+\label{app:formal-graphs}
+
+The main text uses variable names for stored node values and computation
+equations for the operations that produce them. This appendix makes that
+convention precise.
+
+\begin{definition}[Computation graph]
+A \emph{computation graph} is a finite directed acyclic graph
+$G=(V,E)$. For a node $v\in V$, let
+\[
+ \operatorname{pa}(v):=\{u\in V:(u,v)\in E\}
+\]
+be its set of parents. Every node $v$ has a variable name $z_v$ and a value
+space $\mathcal Z_v$. A node with no parents is a \emph{source}; its value is
+supplied as an input to the computation. Every nonsource node $v$ also has an
+operation label
+\[
+ f_v:\prod_{u\in\operatorname{pa}(v)}\mathcal Z_u
+ \longrightarrow \mathcal Z_v.
+\]
+One designated sink node $t$ has value space $\mathcal Z_t=\R$ and variable
+name $L$.
+\end{definition}
+
+After an order of the parents of each node has been fixed, the operation
+label at a nonsource node gives the computation equation
+\begin{equation}
+ z_v=f_v\bigl((z_u)_{u\in\operatorname{pa}(v)}\bigr).
+ \label{eq:formal-graph-equation}
+\end{equation}
+A topological ordering places every parent before its children. Given the
+source values, evaluating \cref{eq:formal-graph-equation} in a topological
+order assigns one value to every node and eventually produces the sink value
+$L$. Thus the equations encode both the graph dependencies and the operations
+at its nonsource nodes.
+
+The derivative with respect to a node value refers to the node's position in
+this graph. Fix the source values and perform the forward evaluation. For a
+node $v$, delete its incoming edges, supply a replacement value
+$\xi\in\mathcal Z_v$, and recompute every descendant of $v$. Other source
+values remain fixed. Nodes on branches that bypass $v$ retain their forward
+values and still supply those values wherever the branches rejoin a descendant
+of $v$. The resulting sink value defines a downstream map
+\begin{equation}
+ \lambda_v:\mathcal Z_v\longrightarrow\R.
+ \label{eq:formal-downstream-map}
+\end{equation}
+For a scalar node, the graph notation
+\begin{equation}
+ \frac{\partial L}{\partial z_v}
+ :=\lambda_v'(z_v)
+ \label{eq:formal-node-derivative}
+\end{equation}
+therefore means the derivative of the downstream map at the stored forward
+value. If $v$ is a source node, \cref{eq:formal-node-derivative} is the usual
+partial derivative of the graph's input--output map with all other source
+values fixed. \Cref{app:tensor-adjoints} gives the corresponding definition
+for vector-, matrix-, and tensor-valued nodes.
+
+\section{Tensor derivatives and adjoint notation\suppmark}
+\label{app:tensor-adjoints}
+
+This appendix gives a coordinate-free justification for the tensor graph rule.
+The main text does not require the notation below.
+
+Let $\mathcal X$ and $\mathcal Y$ be finite-dimensional real spaces of
+fixed-shape arrays. Equip each space with its entrywise inner product. For
+example, the inner product on $\R^{m\times d}$ is
+\[
+ \langle X,H\rangle_F
+ =\sum_{i=1}^m\sum_{j=1}^d X_{ij}H_{ij}.
+\]
+Let $f:\mathcal X\to\mathcal Y$, and fix $x\in\mathcal X$. The
+\emph{derivative of $f$ at $x$} is the linear map
+\[
+ Df(x):\mathcal X\longrightarrow\mathcal Y
+\]
+such that
+\begin{equation}
+ f(x+h)=f(x)+Df(x)[h]+r_x(h),
+ \qquad
+ \frac{\|r_x(h)\|}{\|h\|}\longrightarrow0
+ \quad\text{as }h\to0.
+ \label{eq:derivative-definition}
+\end{equation}
+Thus $Df(x)[h]$ is the first-order output change produced by the input
+perturbation $h$. The familiar scalar sum, product, and chain rules compute
+this same object. The notation only records that the derivative is a linear
+map from the input space to the output space.
+
+Now select a tensor-valued node $v$ that stores
+$Z_v\in\mathcal Z_v$. The node-replacement construction in
+\cref{eq:formal-downstream-map} defines the downstream loss map
+$\lambda_v:\mathcal Z_v\to\R$.
+The derivative $D\lambda_v(Z_v):\mathcal Z_v\to\R$ is a linear map. Its
+gradient is the unique array $\overline Z_v\in\mathcal Z_v$ satisfying
+\begin{equation}
+ D\lambda_v(Z_v)[H]
+ =\langle\overline Z_v,H\rangle_{\mathcal Z_v}
+ \qquad\text{for every }H\in\mathcal Z_v.
+ \label{eq:matrix-gradient-definition}
+\end{equation}
+Choosing $H$ to change one entry at a time shows that
+$(\overline Z_v)_\alpha=\partial L/\partial(Z_v)_\alpha$, exactly as in
+\cref{eq:tensor-node-adjoint}.
+
+For a linear map $T:\mathcal X\to\mathcal Y$, the \emph{adjoint} is the
+linear map
+\[
+ T^*:\mathcal Y\longrightarrow\mathcal X
+\]
+defined by
+\begin{equation}
+ \langle U,T[H]\rangle_{\mathcal Y}
+ =
+ \langle T^*[U],H\rangle_{\mathcal X}
+ \quad
+ \text{for every }U\in\mathcal Y,\ H\in\mathcal X.
+ \label{eq:linear-map-adjoint}
+\end{equation}
+Consider an edge $v\to u$. Holding the other parents of $u$ fixed, the
+partial derivative of the operation at $u$ maps perturbations of $Z_v$ to
+perturbations of $Z_u$. The adjoint of that partial derivative maps
+$\overline Z_u$ back to an array shaped like $Z_v$. In the notation of the
+main text, this array is the reverse-edge contribution
+\begin{equation}
+ \overline Z_{u\to v}
+ :=
+ D_{Z_v}f_u\bigl((Z_w)_{w\to u}\bigr)^*
+ [\overline Z_u],
+ \label{eq:graph-adjoint-rule}
+\end{equation}
+and summing $\overline Z_{u\to v}$ over all children $u$ gives
+$\overline Z_v$ by \cref{eq:tensor-graph-chain-rule}. Expanding the
+$\alpha$th entry of \cref{eq:graph-adjoint-rule} gives
+\cref{eq:tensor-edge-contribution}. The phrase
+\emph{adjoint variable} for $\overline Z_v$ comes from this use of adjoint
+linear maps in the reverse calculation.
+
+\paragraph{Matrix multiplication.}
+Define
+\begin{equation}
+ f_{\rm mm}:
+ \R^{m\times d}\times\R^{d\times r}
+ \longrightarrow\R^{m\times r},
+ \qquad
+ f_{\rm mm}(X,A)=XA.
+ \label{eq:matrix-product-map}
+\end{equation}
+Write a perturbation of $(X,A)$ as $(\Delta X,\Delta A)$. Expanding the
+product gives
+\[
+ (X+\varepsilon\Delta X)(A+\varepsilon\Delta A)
+ =
+ XA+\varepsilon(\Delta XA+X\Delta A)
+ +\varepsilon^2\Delta X\Delta A.
+\]
+The derivative is therefore
+\begin{equation}
+ \begin{aligned}
+ Df_{\rm mm}(X,A)&:
+ \R^{m\times d}\times\R^{d\times r}
+ \longrightarrow\R^{m\times r},\\
+ Df_{\rm mm}(X,A)[\Delta X,\Delta A]
+ &=\Delta XA+X\Delta A.
+ \end{aligned}
+ \label{eq:matrix-product-derivative}
+\end{equation}
+If $Y=XA$ and the arriving adjoint is $\overline Y$, then
+\begin{align*}
+ \langle\overline Y,\Delta XA+X\Delta A\rangle_F
+ &=
+ \langle\overline YA^\top,\Delta X\rangle_F
+ +\langle X^\top\overline Y,\Delta A\rangle_F.
+\end{align*}
+The defining property in \cref{eq:matrix-gradient-definition} gives
+\begin{equation}
+ \overline X=\overline YA^\top,
+ \qquad
+ \overline A=X^\top\overline Y.
+ \label{eq:matrix-backward-rules}
+\end{equation}
+If the same matrix $A$ is used in $Y_j=X_jA$ for $j=1,\ldots,k$, then its
+node has $k$ outgoing edges. For each edge,
+\cref{eq:graph-adjoint-rule} gives
+\begin{equation}
+ \overline Z_{Y_j\to A}=X_j^\top\overline Y_j,
+ \qquad
+ \overline A
+ =\sum_{j=1}^k\overline Z_{Y_j\to A}
+ =\sum_{j=1}^kX_j^\top\overline Y_j.
+ \label{eq:shared-parameter-gradient}
+\end{equation}
+The matrix formulas are compact implementations of the entrywise tensor rule;
+they do not require construction of a coordinate Jacobian.
+
+\clearpage
+\begingroup
+\small
+\raggedright
+\begin{thebibliography}{99}
+
+\bibitem[Bengio et~al.(2015)Bengio, Vinyals, Jaitly, and
+Shazeer]{bengio2015scheduled}
+Samy Bengio, Oriol Vinyals, Navdeep Jaitly, and Noam Shazeer.
+\newblock Scheduled sampling for sequence prediction with recurrent neural
+networks.
+\newblock In \emph{Advances in Neural Information Processing Systems 28},
+2015.
+\newblock \url{https://proceedings.neurips.cc/paper_files/paper/2015/hash/e995f98d56967d946471af29d7bf99f1-Abstract.html}.
+
+\bibitem[Chen et~al.(2016)Chen, Xu, Zhang, and Guestrin]{chen2016sublinear}
+Tianqi Chen, Bing Xu, Chiyuan Zhang, and Carlos Guestrin.
+\newblock Training deep nets with sublinear memory cost.
+\newblock arXiv:1604.06174, 2016.
+\newblock \url{https://arxiv.org/abs/1604.06174}.
+
+\bibitem[Dao et~al.(2022)Dao, Fu, Ermon, Rudra, and R\'e]{dao2022flashattention}
+Tri Dao, Daniel~Y. Fu, Stefano Ermon, Atri Rudra, and Christopher R\'e.
+\newblock FlashAttention: Fast and memory-efficient exact attention with
+IO-awareness.
+\newblock In \emph{Advances in Neural Information Processing Systems 35},
+2022.
+\newblock \url{https://proceedings.neurips.cc/paper_files/paper/2022/hash/67d57c32e20fd0a7a302cb81d36e40d5-Abstract-Conference.html}.
+
+\bibitem[Gu and Dao(2023)]{gu2023mamba}
+Albert Gu and Tri Dao.
+\newblock Mamba: Linear-time sequence modeling with selective state spaces.
+\newblock arXiv:2312.00752, 2023.
+\newblock \url{https://arxiv.org/abs/2312.00752}.
+
+\bibitem[Ho et~al.(2020)Ho, Jain, and Abbeel]{ho2020ddpm}
+Jonathan Ho, Ajay Jain, and Pieter Abbeel.
+\newblock Denoising diffusion probabilistic models.
+\newblock In \emph{Advances in Neural Information Processing Systems 33}, 2020.
+\newblock \url{https://arxiv.org/abs/2006.11239}.
+
+\bibitem[Huang et~al.(2019)Huang, Cheng, Bapna, Firat, Chen, Chen, Lee,
+Ngiam, Le, Wu, and Chen]{huang2019gpipe}
+Yanping Huang, Yonglong Cheng, Ankur Bapna, Orhan Firat, Dehao Chen, Mia Xu
+Chen, HyoukJoong Lee, Jiquan Ngiam, Quoc~V. Le, Yonghui Wu, and Zhifeng Chen.
+\newblock GPipe: Efficient training of giant neural networks using pipeline
+parallelism.
+\newblock In \emph{Advances in Neural Information Processing Systems 32},
+2019.
+\newblock \url{https://arxiv.org/abs/1811.06965}.
+
+\bibitem[Jouppi et~al.(2017)Jouppi, Young, Patil, Patterson, Agrawal, Bajwa,
+Bates, Bhatia, Boden, Borchers, Boyle, Cantin, Chao, Clark, Coriell, Daley,
+Dau, Dean, Gelb, Ghaemmaghami, Gottipati, Gulland, Hagmann, Ho, Hogberg,
+Hu, Hundt, Hurt, Ibarz, Jaffey, Jaworski, Kaplan, Khaitan, Killebrew, Koch,
+Kumar, Lacy, Laudon, Law, Le, Leary, Liu, Lucke, Lundin, MacKean, Maggiore,
+Mahony, Miller, Nagarajan, Narayanaswami, Ni, Nix, Norrie, Omernick, Penukonda,
+Phelps, Ross, Salek, Samadiani, Severn, Sizikov, Snelham, Souter, Steinberg,
+Swing, Tan, Thorson, Tian, Toma, Tuttle, Vasudevan, Walter, Wang, Wilcox, and
+Yoon]{jouppi2017tpu}
+Norman~P. Jouppi et al.
+\newblock In-datacenter performance analysis of a tensor processing unit.
+\newblock In \emph{Proceedings of the 44th Annual International Symposium on
+Computer Architecture}, 2017.
+\newblock \url{https://arxiv.org/abs/1704.04760}.
+
+\bibitem[Peebles and Xie(2023)]{peebles2023dit}
+William Peebles and Saining Xie.
+\newblock Scalable diffusion models with transformers.
+\newblock In \emph{Proceedings of the IEEE/CVF International Conference on
+Computer Vision}, 2023.
+\newblock \url{https://arxiv.org/abs/2212.09748}.
+
+\bibitem[Rajbhandari et~al.(2020)Rajbhandari, Rasley, Ruwase, and
+He]{rajbhandari2020zero}
+Samyam Rajbhandari, Jeff Rasley, Olatunji Ruwase, and Yuxiong He.
+\newblock ZeRO: Memory optimizations toward training trillion parameter
+models.
+\newblock In \emph{Proceedings of SC20}, 2020.
+\newblock \url{https://arxiv.org/abs/1910.02054}.
+
+\bibitem[Schulman et~al.(2017)Schulman, Wolski, Dhariwal, Radford, and
+Klimov]{schulman2017ppo}
+John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Radford, and Oleg Klimov.
+\newblock Proximal policy optimization algorithms.
+\newblock arXiv:1707.06347, 2017.
+\newblock \url{https://arxiv.org/abs/1707.06347}.
+
+\bibitem[Sheng et~al.(2024)Sheng, Zhang, Ye, Wu, Zhang, Zhang, Peng, Lin,
+and Wu]{sheng2024hybridflow}
+Guangming Sheng, Chi Zhang, Zilingfeng Ye, Xibin Wu, Wang Zhang, Ru Zhang,
+Yanghua Peng, Haibin Lin, and Chuan Wu.
+\newblock HybridFlow: A flexible and efficient RLHF framework.
+\newblock arXiv:2409.19256, 2024.
+\newblock \url{https://arxiv.org/abs/2409.19256}.
+
+\bibitem[Shoeybi et~al.(2019)Shoeybi, Patwary, Puri, LeGresley, Casper, and
+Catanzaro]{shoeybi2019megatron}
+Mohammad Shoeybi, Mostofa Patwary, Raul Puri, Patrick LeGresley, Jared Casper,
+and Bryan Catanzaro.
+\newblock Megatron-LM: Training multi-billion parameter language models using
+model parallelism.
+\newblock arXiv:1909.08053, 2019.
+\newblock \url{https://arxiv.org/abs/1909.08053}.
+
+\bibitem[Vaswani et~al.(2017)Vaswani, Shazeer, Parmar, Uszkoreit, Jones,
+Gomez, Kaiser, and Polosukhin]{vaswani2017attention}
+Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones,
+Aidan~N. Gomez, \L ukasz Kaiser, and Illia Polosukhin.
+\newblock Attention is all you need.
+\newblock In \emph{Advances in Neural Information Processing Systems 30},
+2017.
+\newblock \url{https://arxiv.org/abs/1706.03762}.
+
+\bibitem[Williams et~al.(2009)Williams, Waterman, and
+Patterson]{williams2009roofline}
+Samuel Williams, Andrew Waterman, and David Patterson.
+\newblock Roofline: An insightful visual performance model for multicore
+architectures.
+\newblock \emph{Communications of the ACM}, 52(4):65--76, 2009.
+\newblock \url{https://doi.org/10.1145/1498765.1498785}.
+
+\end{thebibliography}
+\endgroup
+
+\end{document}

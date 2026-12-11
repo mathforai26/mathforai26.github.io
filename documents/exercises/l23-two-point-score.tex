@@ -1,0 +1,36 @@
+\begin{exercisechunk}
+\item \textbf{The score of a noisy two-point law.}\suppmark
+\label[exercise]{ex:l23-two-point-score}
+\exerciseprofile{2}{2}{3}{\excalculation\quad\exinterpretation}{%
+Compute a denoising posterior and verify Tweedie's identity in a multimodal
+example.}
+Let $X_0$ equal $-\mu$ and $\mu$ with probability one half each, where
+$\mu>0$. Let $Z\sim\mathcal N(0,1)$ be independent of $X_0$, and set
+$X_t=X_0+\sqrt t Z$ for $t>0$.
+\begin{enumerate}[(a)]
+\item Use Bayes' formula to prove
+\[
+ \mathbb P(X_0=\mu\mid X_t=x)
+ =\frac{e^{\mu x/t}}{e^{\mu x/t}+e^{-\mu x/t}}.
+\]
+\item Deduce
+\[
+ m_t(x):=\mathbb E[X_0\mid X_t=x]
+ =\mu\tanh\left(\frac{\mu x}{t}\right).
+\]
+Use Tweedie's identity to obtain the score $s^\star(x,t)$.
+\item Differentiate the explicit mixture density of $X_t$ and verify the same
+score directly.
+\item Determine the sign of $s^\star(x,t)$ for $x>\mu$, for $0<x<\mu$ when $t$ is
+small, and at $x=0$. Explain what the signs say about a reverse update.
+\item Find the pointwise limits of $m_t(x)$ as $t\downarrow0$ for $x\ne0$
+and as $t\to\infty$. Explain why replacing the reverse process by the single
+deterministic output $m_t(X_t)$ would not sample the original two-point law at
+a fixed positive $t$.
+\end{enumerate}
+\begin{hints}
+The likelihood ratio of the two Gaussian components is $e^{2\mu x/t}$.
+For part (c), factor the common Gaussian term from the mixture density before
+differentiating its logarithm.
+\end{hints}
+\end{exercisechunk}

@@ -1,0 +1,2708 @@
+\documentclass[11pt,twoside]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[inline,shortlabels]{enumitem}
+\usepackage{xcolor}
+\usepackage{array,booktabs,needspace}
+\usepackage{../misc_files/course-definition-boxes}
+\usepackage{microtype}
+
+% Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
+\newcommand{\lecturerevised}{2026-12-06 21:47 UTC-06:00}
+\usepackage{eso-pic}
+\AddToShipoutPictureBG{%
+  \AtPageLowerLeft{%
+    \put(\LenToUnit{0.5\paperwidth},\LenToUnit{0.5in}){%
+      \makebox(0,0){\normalfont\footnotesize\color{black!60}Last revised: \lecturerevised}%
+    }%
+  }%
+}
+
+\usepackage[square,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,
+  urlcolor=blue!60!black,citecolor=blue!60!black]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+\crefname{exercise}{Exercise}{Exercises}
+\Crefname{exercise}{Exercise}{Exercises}
+\crefname{appendix}{Appendix}{Appendices}
+\Crefname{appendix}{Appendix}{Appendices}
+\usepackage{../exercises/course-exercises}
+
+\usepackage{enotez}
+\DeclareInstance{enotez-list}{lecture}{list}{format=\normalsize,number={#1.}}
+\setenotez{list-name=Endnotes,list-style=lecture,backref=true}
+\crefname{endnote}{Endnote}{Endnotes}
+\Crefname{endnote}{Endnote}{Endnotes}
+
+\definecolor{courseblue}{HTML}{17365D}
+\newcommand{\E}{\mathbb E}
+\newcommand{\I}{\mathbb I}
+\renewcommand{\P}{\mathbb P}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Law}{\mathcal L}
+\newcommand{\KL}{D}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\W}{\mathsf W}
+\newcommand{\suppmark}{\texorpdfstring{\textsuperscript{*}}{*}}
+\makeatletter
+\@for\@letter:=A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z\do{%
+  \expandafter\edef\csname c\@letter\endcsname{\noexpand\mathcal{\@letter}}}
+\makeatother
+\newcommand{\lecturenumber}{24}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\Tr}{Tr}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\renewcommand{\thepage}{\lecturenumber--\arabic{page}}
+\renewcommand{\thesection}{\lecturenumber.\arabic{section}}
+\renewcommand{\theequation}{\lecturenumber.\arabic{equation}}
+
+\pagestyle{myheadings}
+\markboth{Lecture \lecturenumber: Reverse diffusion and sampling guarantees}
+{Lecture \lecturenumber: Reverse diffusion and sampling guarantees}
+\hypersetup{pdftitle={Lecture 24: Reverse diffusion and sampling guarantees},
+  pdfauthor={Csaba Szepesvari}}
+
+\begin{document}
+\raggedbottom
+
+\begin{center}
+\fcolorbox{courseblue}{white}{%
+\begin{minipage}{0.92\textwidth}
+\vspace{1mm}
+\textbf{CMPUT 654: Mathematical Foundations of Modern AI Systems}
+\hfill Fall 2026
+
+\vspace{3mm}
+\begin{center}
+{\Large\bfseries Lecture \lecturenumber: Reverse diffusion and sampling guarantees}
+
+\vspace{1mm}
+December 1, 2026
+\end{center}
+
+\vspace{2mm}
+\textit{Lecturer: Csaba Szepesv\'ari}
+\hfill
+\textit{Notes prepared by: Csaba Szepesv\'ari}
+\vspace{1mm}
+\end{minipage}}
+\end{center}
+
+Lecture 23 ended with a quantitative claim: small denoising excess risk should
+imply that reverse-time sampling produces a law close to a smoothed data law.
+Lecture 24 proves that claim for additive Gaussian noising. The proof first
+rewrites excess risk as integrated squared score error. The proof then compares an
+exact reverse process with a learned reverse process by data processing and the
+chain rule for relative entropy. The only missing step is to prove that the
+exact-score process has the required marginal laws. The Fokker--Planck equation
+supplies that proof and then identifies a deterministic probability flow with
+the same marginals.
+
+\noindent\textbf{Reading guide.}
+The main proof uses conditional expectation, relative entropy, and the
+Fokker--Planck equation. The main text explains stochastic differential
+equations through their discrete Gaussian updates. \Cref{app:sde}
+gives an independent introduction to Brownian motion and SDEs, and
+\Cref{app:girsanov} states Girsanov's theorem and proves the
+path-relative-entropy identity used in the main argument. Material marked with
+$\suppmark$ extends the classroom discussion and may be skipped on a first
+reading.
+
+\section{The theorem left from Lecture 23}
+\label{sec:claim}
+
+We begin by restoring exactly the notation needed for Theorem 23.5.2. Let
+$X_0\sim P_0$ be a data vector in $\R^d$, let
+$Z\sim\cN(0,I_d)$ be independent of $X_0$, and define, for $t>0$,
+\begin{equation}
+ X_t=X_0+\sqrt t\,Z,
+ \qquad P_t=\Law(X_t),
+ \qquad s^\star(x,t)=\nabla_x\log p_t(x),
+ \label{eq:additive-marginals}
+\end{equation}
+where $p_t$ is the positive smooth density of $P_t$. Choose
+$0<\delta<T$, and let
+\begin{equation}
+ \gamma_T=\cN(0,TI_d).
+ \label{eq:terminal-gaussian}
+\end{equation}
+For a measurable field $s:\R^d\times[\delta,T]\to\R^d$, draw
+$U\sim\operatorname{Unif}[\delta,T]$ independently of $(X_0,Z)$ and define
+\begin{equation}
+ L_{\delta,T}(s)
+ =\E\left[\left\|s(X_U,U)+\frac{Z}{\sqrt U}\right\|^2\right].
+ \label{eq:score-risk}
+\end{equation}
+Tweedie's identity from Lecture 23 gives
+\begin{equation}
+ s^\star(x,t)
+ =\E\left[-\frac Z{\sqrt t}\,\middle|\,X_t=x\right]
+ =\nabla_x\log p_t(x).
+ \label{eq:population-score}
+\end{equation}
+
+Reverse time is denoted by $u$ and runs from $0$ to $T-\delta$; forward
+noise time is $t=T-u$. Let $(\overline B_u)_u$ be Brownian motion, and define
+the learned reverse process by
+\begin{equation}
+ d\widehat Y_u=s(\widehat Y_u,T-u)\,du+d\overline B_u,
+ \qquad \widehat Y_0\sim\gamma_T.
+ \label{eq:approximate-reverse-sde}
+\end{equation}
+For $t\in[\delta,T]$, write
+\begin{equation}
+ Q_t=\Law(\widehat Y_{T-t}).
+ \label{eq:learned-marginals}
+\end{equation}
+Thus $Q_T=\gamma_T$, and $Q_\delta$ is the generated endpoint law. The SDE
+notation will be explained in \cref{sec:sde-meaning}.
+
+\begin{theorem}[Lecture 23.5.2: denoising risk controls generated-law error]
+\label{thm:risk-guarantee}
+Assume $\E\|X_0\|^2\le M^2$. Assume that the exact and learned reverse
+processes introduced in this lecture are well posed, that the exact process
+has uniformly bounded second moments, and that its weak Fokker--Planck
+equation has a unique probability-measure solution in that moment class.
+Assume also that the absolute-continuity and integrability conditions needed
+for the path-space change of measure hold. Then
+\begin{align}
+ \KL(P_\delta,Q_\delta)
+ &\le \KL(P_T,\gamma_T)
+ +\frac{T-\delta}{2}
+ \bigl(L_{\delta,T}(s)-L_{\delta,T}(s^\star)\bigr)
+ \label{eq:risk-bound-initial-kl}\\
+ &\le \frac{M^2}{2T}
+ +\frac{T-\delta}{2}
+ \bigl(L_{\delta,T}(s)-L_{\delta,T}(s^\star)\bigr).
+ \label{eq:risk-to-generation}
+\end{align}
+\end{theorem}
+
+The excess risk has an integral form that will match the relative-entropy
+calculation in the proof.
+
+\begin{proposition}[Excess risk is integrated squared score error]
+\label{prop:risk-score}
+Every square-integrable field $s$ satisfies
+\begin{equation}
+ L_{\delta,T}(s)-L_{\delta,T}(s^\star)
+ =\frac1{T-\delta}\int_\delta^T
+ \E\left[\|s(X_t,t)-s^\star(X_t,t)\|^2\right]dt.
+ \label{eq:integrated-score-error}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+For any square-integrable random vector $A$, sigma-field $\cG$, and
+$\cG$-measurable vector $a$, conditional-expectation orthogonality gives
+\begin{equation}
+ \E[\|A-a\|^2\mid\cG]
+ =\E[\|A-\E[A\mid\cG]\|^2\mid\cG]
+ +\|a-\E[A\mid\cG]\|^2.
+ \label{eq:conditional-pythagorean}
+\end{equation}
+Apply \cref{eq:conditional-pythagorean} with
+$A=-Z/\sqrt U$, $\cG=\sigma(X_U,U)$, and $a=s(X_U,U)$.
+\Cref{eq:population-score} identifies the conditional mean as
+$s^\star(X_U,U)$. Subtracting the identity for
+$a=s^\star(X_U,U)$ gives
+\[
+ L_{\delta,T}(s)-L_{\delta,T}(s^\star)
+ =\E\|s(X_U,U)-s^\star(X_U,U)\|^2.
+\]
+Averaging over the uniform variable $U$ proves
+\cref{eq:integrated-score-error}.
+\end{proof}
+
+Substitution turns \cref{thm:risk-guarantee} into the form that guides
+its proof.
+
+\begin{theorem}[Integral form of the sampling guarantee]
+\label{thm:quantitative}
+Under the assumptions of \cref{thm:risk-guarantee},
+\begin{align}
+ \KL(P_\delta,Q_\delta)
+ &\le \KL(P_T,\gamma_T)
+ +\frac12\int_\delta^T
+ \E\|s(X_t,t)-s^\star(X_t,t)\|^2\,dt
+ \label{eq:path-bound}\\
+ &\le \frac{M^2}{2T}
+ +\frac12\int_\delta^T
+ \E\|s(X_t,t)-s^\star(X_t,t)\|^2\,dt.
+ \label{eq:quantitative-bound}
+\end{align}
+\end{theorem}
+
+The integral suggests the proof. We will compare two reverse processes that
+have the same covariance and different drifts. The chain rule for relative
+entropy adds the local Gaussian costs, and data processing bounds endpoint
+relative entropy by path relative entropy.
+
+\section{Two reverse processes and the postponed claim}
+\label{sec:two-processes}
+
+The learned process in \cref{eq:approximate-reverse-sde} starts from the
+simple law $\gamma_T$ and uses the learned field $s$. For comparison, define
+the exact-score process
+\begin{equation}
+ dY_u=s^\star(Y_u,T-u)\,du+d\overline B_u,
+ \qquad Y_0\sim P_T.
+ \label{eq:exact-reverse-sde}
+\end{equation}
+The two equations have the same Brownian covariance. Their initial laws and
+drifts differ.
+
+The proof of the sampling guarantee needs the following claim. We state the
+claim now and postpone its proof so that the relative-entropy argument can
+continue.
+
+\begin{proposition}[The exact-score SDE reproduces the forward marginals]
+\label{prop:exact-reversal}
+Assume that $\E\|X_0\|^2<\infty$, that \cref{eq:exact-reverse-sde} is well
+posed with $\sup_{0\le u\le T-\delta}\E\|Y_u\|^2<\infty$, and that its
+Fokker--Planck equation has a unique weak probability-measure solution
+satisfying \cref{eq:fp-second-moment-class}. Then
+\begin{equation}
+ \Law(Y_u)=P_{T-u}
+ \qquad\text{for every }u\in[0,T-\delta].
+ \label{eq:reverse-marginals}
+\end{equation}
+\end{proposition}
+
+The proposition concerns one-time marginals. \Cref{prop:exact-reversal}
+does not assert that the
+joint law of $(Y_u)_u$ equals the law of the forward process read backward,
+nor does it couple $Y_u$ with the particular random vector $X_{T-u}$ from
+\cref{eq:additive-marginals}. Marginal equality is exactly what the theorem
+needs: it identifies the endpoint law and the law under which each score error
+is averaged.
+
+\section{What the SDE notation means}
+\label{sec:sde-meaning}
+
+The continuous equations are most concrete when read through their Euler
+updates. For a step size $h>0$, drift $b$, and independent standard Gaussian
+vectors $W_{k+1}$, the recursion
+\begin{equation}
+ V_{u_{k+1}}
+ =V_{u_k}+h b(V_{u_k},u_k)+\sqrt h\,W_{k+1},
+ \qquad u_{k+1}=u_k+h,
+ \label{eq:generic-euler}
+\end{equation}
+has conditional mean increment $h b(V_{u_k},u_k)$ and conditional covariance
+$hI_d$. The notation
+\begin{equation}
+ dV_u=b(V_u,u)\,du+dB_u
+ \label{eq:generic-sde}
+\end{equation}
+denotes the limiting process obtained as the grid is refined, under conditions
+that make the limit well defined. Brownian paths are not differentiable, so
+\cref{eq:generic-sde} is an integral specification rather than an ordinary
+differential equation.
+
+Applying \cref{eq:generic-euler} to the two reverse processes gives
+\begin{align}
+ Y_{u_{k+1}}^h
+ &=Y_{u_k}^h+h s^\star(Y_{u_k}^h,T-u_k)+\sqrt h\,W_{k+1},
+ \label{eq:exact-euler}\\
+ \widehat Y_{u_{k+1}}^h
+ &=\widehat Y_{u_k}^h+h s(\widehat Y_{u_k}^h,T-u_k)
+ +\sqrt h\,W_{k+1}.
+ \label{eq:learned-euler}
+\end{align}
+Forward noise time decreases as reverse time increases:
+\begin{equation}
+ t=T-u.
+ \label{eq:reverse-clock}
+\end{equation}
+Consequently, one update from $u_k$ to $u_k+h$ moves from noise level
+$T-u_k$ to $T-u_k-h$.
+
+The continuous formulation separates the target dynamics from a particular
+finite grid. The Fokker--Planck and Girsanov calculations are exact for the
+continuous process and expose the required drift without finite-step remainder
+terms. Discrete recursions remain essential for intuition, proofs by
+approximation, and implementation. A fully discrete treatment is possible,
+but the exact finite reverse conditional is generally non-Gaussian, and every
+chosen grid introduces an additional numerical approximation. The SDE first
+identifies the limiting object; a numerical method then approximates it.
+\Cref{app:short-reverse} computes the exact mean and covariance of one
+finite reverse conditional and shows where the continuous drift and covariance
+appear in that calculation.
+
+\section{From Gaussian update costs to path relative entropy}
+\label{sec:path-kl}
+
+The endpoint is a function of the complete reverse path. The data-processing
+inequality therefore gives
+\begin{equation}
+ \KL(P_\delta,Q_\delta)
+ \le \KL(\mathbf P,\mathbf Q),
+ \label{eq:path-data-processing}
+\end{equation}
+where $\mathbf P$ and $\mathbf Q$ are the path laws of the exact and learned
+reverse processes. The discrete updates show how to calculate the right-hand
+side.
+
+Fix a state $x$, a step size $h>0$, and two drift vectors $b$ and
+$\widehat b$. Define the one-step Gaussian transition laws
+\begin{equation}
+ K_b^h(x)=\cN(x+hb,hI_d),
+ \qquad
+ K_{\widehat b}^h(x)=\cN(x+h\widehat b,hI_d).
+ \label{eq:two-drift-transitions}
+\end{equation}
+
+\begin{proposition}[Relative-entropy cost of one drift error]
+\label{prop:one-step-drift-kl}
+The transitions in \cref{eq:two-drift-transitions} satisfy
+\begin{equation}
+ \KL\bigl(K_b^h(x),K_{\widehat b}^h(x)\bigr)
+ =\frac h2\|b-\widehat b\|^2.
+ \label{eq:one-step-drift-kl}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Two Gaussian laws with common covariance $\Sigma$ and means $m$ and
+$\widehat m$ have relative entropy
+$\tfrac12(m-\widehat m)^\top\Sigma^{-1}(m-\widehat m)$. Here
+$m-\widehat m=h(b-\widehat b)$ and $\Sigma=hI_d$, which proves the result.
+\end{proof}
+
+For simplicity, suppose first that $Nh=T-\delta$. Let $\mathbf P^h$ be the
+joint law of the exact Euler chain in \cref{eq:exact-euler}, initialized from
+$P_T$, and let $\mathbf Q^h$ be the joint law of the learned Euler chain in
+\cref{eq:learned-euler}, initialized from $\gamma_T$. Lecture~4,
+Equation~(4.5), introduced the chain rule for relative entropy for sequence
+laws; Lecture~18, Equation~(18.9), reviewed its trajectory-law specialization.
+Applying that chain rule and \cref{prop:one-step-drift-kl} gives
+\begin{equation}
+ \KL(\mathbf P^h,\mathbf Q^h)
+ =\KL(P_T,\gamma_T)
+ +\frac12\E_{\mathbf P^h}\left[
+ \sum_{k=0}^{N-1}h
+ \|s^\star(Y_{u_k}^h,T-u_k)-s(Y_{u_k}^h,T-u_k)\|^2\right].
+ \label{eq:discrete-path-kl}
+\end{equation}
+The expectation uses $\mathbf P^h$ because the relative entropy is oriented
+as $\KL(\mathbf P^h,\mathbf Q^h)$. As $h\downarrow0$, the sum becomes a time
+integral and the Euler chains converge to the two SDEs under standard
+regularity. Girsanov's theorem states the resulting continuous identity.
+
+\begin{theorem}[Girsanov relative-entropy identity]
+\label{thm:girsanov-kl}
+Assume that the exact and learned SDEs are well posed, that
+$P_T$ is absolutely continuous with respect to $\gamma_T$, and that the
+drift difference satisfies the integrability conditions required by
+Girsanov's theorem. Then
+\begin{equation}
+ \KL(\mathbf P,\mathbf Q)
+ =\KL(P_T,\gamma_T)
+ +\frac12\E_{\mathbf P}\int_0^{T-\delta}
+ \|s^\star(Y_u,T-u)-s(Y_u,T-u)\|^2\,du.
+ \label{eq:girsanov-kl}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+\Cref{app:girsanov} states Girsanov's theorem, derives the relative
+entropy between two conditional path laws, and applies the chain rule for
+relative entropy to their initial laws. The appendix concludes with the full
+calculation for \cref{thm:girsanov-kl}.
+\end{proof}
+
+We can now prove the integral theorem, assuming the postponed marginal claim.
+
+\begin{proof}[Proof of \cref{thm:quantitative}]
+\Cref{prop:exact-reversal} gives $Y_u\sim P_{T-u}$. Hence changing
+variables from $u$ to $t=T-u$ in \cref{eq:girsanov-kl} gives
+\begin{equation}
+ \KL(\mathbf P,\mathbf Q)
+ =\KL(P_T,\gamma_T)
+ +\frac12\int_\delta^T
+ \E\|s^\star(X_t,t)-s(X_t,t)\|^2\,dt.
+ \label{eq:girsanov-forward-time}
+\end{equation}
+The endpoint map sends $\mathbf P$ to $P_\delta$ and $\mathbf Q$ to
+$Q_\delta$. Data processing and \cref{eq:girsanov-forward-time} prove
+\cref{eq:path-bound}.
+
+Conditional on $X_0=x$, the terminal noisy vector has law
+$\cN(x,TI_d)$. Therefore
+\[
+ P_T=\int\cN(x,TI_d)\,P_0(dx).
+\]
+Convexity of relative entropy in its first argument gives
+\begin{align*}
+ \KL(P_T,\gamma_T)
+ &\le\int \KL\bigl(\cN(x,TI_d),\cN(0,TI_d)\bigr)\,P_0(dx)\\
+ &=\int\frac{\|x\|^2}{2T}\,P_0(dx)
+ \le\frac{M^2}{2T}.
+\end{align*}
+Substitution proves \cref{eq:quantitative-bound}.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:risk-guarantee}]
+Substitute the identity in \cref{prop:risk-score} into
+\cref{thm:quantitative}.
+\end{proof}
+
+The sampling theorem is now complete except for
+\cref{prop:exact-reversal}. The remaining proof must explain why
+the score drift reproduces the complete family of forward marginals.
+This is the subject of the next section.
+
+\section{Fokker--Planck and the exact reverse marginals}
+\label{sec:fokker-planck}
+
+The Fokker--Planck equation converts the local drift and covariance of an SDE
+into an equation for its marginal densities. The equation will let us verify
+that the proposed reverse SDE has the required one-time marginals. We state
+the general equation first and then obtain pure Brownian noising as a special
+case. Write $x=(x_1,\ldots,x_d)$ and $b=(b_1,\ldots,b_d)$. We use the
+contraction notation
+\begin{equation}
+ \langle\nabla,bq\rangle
+ :=\sum_{i=1}^d\frac{\partial}{\partial x_i}(b_iq),
+ \qquad
+ \Delta q:=\sum_{i=1}^d\frac{\partial^2q}{\partial x_i^2}.
+ \label{eq:differential-notation}
+\end{equation}
+The derivative $\partial_u$ below is with respect to time; every derivative in
+\Cref{eq:differential-notation} is with respect to a spatial
+coordinate.
+
+A tempting direct calculation is to replace the short SDE update by the
+formula
+\[
+ q_{u+h}(y)
+ \stackrel{?}{=}\E\bigl[q_u(y-hb(y,u)-\sqrt h\,Z)\bigr].
+\]
+The proposed identity is generally false. The drift in an Euler update is
+evaluated at the previous state, not at the endpoint $y$, and the map
+$x\mapsto x+h b(x,u)$ changes volume. For example, in one dimension the drift
+$b(x,u)=x$ sends $x$ to $(1+h)x$, so the transported density contains the
+factor $(1+h)^{-1}$. A shifted-density formula omits that factor and therefore
+misses the contribution of spatial expansion to the drift term. In $d$
+dimensions, that missing contribution is
+$-q_u\sum_{i=1}^d\partial b_i/\partial x_i$.
+
+The proof below corrects the shifted-density calculation directly. The drift
+part of an Euler step is a deterministic change of variables, so its effect on
+the density includes a Jacobian determinant. The Brownian part is a Gaussian
+convolution, whose order-$h$ contribution follows from a second-order Taylor
+expansion. This argument derives the pointwise density equation without
+stochastic calculus. \Cref{app:sde} gives the complementary
+test-function formulation needed later to state uniqueness for probability
+measures.
+
+\begin{theorem}[Fokker--Planck equation for unit diffusion]
+\label{thm:fokker-planck}
+Suppose
+\begin{equation}
+ dV_u=b(V_u,u)\,du+dB_u
+ \label{eq:fokker-sde}
+\end{equation}
+is well posed and has a density $q_u$. Assume that $b$, $q$, and their
+derivatives are sufficiently regular and integrable to justify the limits and
+integration by parts below. Then
+\begin{equation}
+ \partial_u q_u(x)
+ =-\langle\nabla,b(x,u)q_u(x)\rangle
+ +\frac12\Delta q_u(x).
+ \label{eq:fokker-planck}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Fix the time $u$ and first apply only the drift part of one Euler step. Define
+\begin{equation}
+ F_h(x)=x+h b(x,u),
+ \qquad W_h=F_h(V_u),
+ \label{eq:drift-map}
+\end{equation}
+and let $r_h$ denote the density of $W_h$. For sufficiently small $h$, the
+regularity assumptions make $F_h$ a one-to-one differentiable map with a
+differentiable inverse; for example, a bounded spatial derivative of $b$
+guarantees this property when $h$ is sufficiently small. The
+change-of-variables identity $q_u(x)\,dx=r_h(y)\,dy$, with $y=F_h(x)$, gives
+\begin{equation}
+ r_h(y)
+ =\frac{q_u(F_h^{-1}(y))}
+ {\left|\det\!\left(I_d+h\nabla_x b(F_h^{-1}(y),u)\right)\right|}.
+ \label{eq:drift-density-change}
+\end{equation}
+The inverse map and determinant have the first-order expansions
+\begin{align*}
+ F_h^{-1}(y)&=y-hb(y,u)+o(h),\\
+ \det\!\left(I_d+h\nabla_xb(y,u)\right)^{-1}
+ &=1-h\sum_{i=1}^d\frac{\partial b_i}{\partial x_i}(y,u)+o(h).
+\end{align*}
+Substitution into \cref{eq:drift-density-change} yields
+\begin{equation}
+ r_h(y)
+ =q_u(y)-h\langle\nabla,b(y,u)q_u(y)\rangle+o(h).
+ \label{eq:drift-density-expansion}
+\end{equation}
+
+The noise part of the Euler step adds $\sqrt h Z$. Conditional convolution
+with this Gaussian increment and a second-order Taylor expansion give
+\begin{equation}
+ \E[r_h(y-\sqrt h\,Z)]
+ =r_h(y)+\frac h2\Delta r_h(y)+o(h).
+ \label{eq:noise-density-expansion}
+\end{equation}
+Under the stated regularity assumptions, replacing the exact SDE evolution
+over $[u,u+h]$ by this Euler step changes the density by $o(h)$. Combining
+\Cref{eq:drift-density-expansion,eq:noise-density-expansion}, together with
+$r_h=q_u+O(h)$, gives
+\[
+ q_{u+h}(y)
+ =q_u(y)-h\langle\nabla,b(y,u)q_u(y)\rangle
+ +\frac h2\Delta q_u(y)+o(h).
+\]
+Subtract $q_u(y)$, divide by $h$, and let $h\downarrow0$ to obtain
+\cref{eq:fokker-planck}.
+\end{proof}
+
+The drift contribution in \cref{eq:fokker-planck} expands as
+\begin{equation}
+ -\langle\nabla,bq_u\rangle
+ =-\langle b,\nabla q_u\rangle
+ -q_u\sum_{i=1}^d\frac{\partial b_i}{\partial x_i}.
+ \label{eq:fokker-drift-expansion}
+\end{equation}
+The second term in \cref{eq:fokker-drift-expansion} is exactly the volume
+correction omitted by the naive shifted-density formula. The determinant in
+\cref{eq:drift-density-change} supplies that correction.
+
+The proof above is a pointwise density calculation. The exact-reversal
+argument below uses uniqueness among weak probability-measure solutions,
+because that formulation also applies when a law has no differentiable
+density. \Cref{app:sde} introduces test functions, derives the weak
+equation from It\^o's formula, and explains its relation to the pointwise
+equation above.
+
+Pure Brownian noising is now an immediate special case.
+
+\begin{corollary}[Heat equation for Brownian noising]
+\label{cor:brownian-heat}
+Let $(B_t)_t$ be Brownian motion independent of $X_0$, and set
+$\widetilde X_t=X_0+B_t$. If $p_t$ is the density of $\widetilde X_t$, then
+\begin{equation}
+ \partial_t p_t(x)=\frac12\Delta p_t(x).
+ \label{eq:heat-equation}
+\end{equation}
+\end{corollary}
+
+\begin{proof}
+The identity $B_t\sim\cN(0,tI_d)$ shows that $\widetilde X_t$ has the law
+$P_t$ defined in \cref{eq:additive-marginals}. The process
+$\widetilde X_t$ satisfies $d\widetilde X_t=dB_t$. Apply
+\cref{thm:fokker-planck} with $b=0$.
+\end{proof}
+
+The coordinate formula in \cref{eq:fokker-planck} does not make the
+evolution depend on the chosen orthonormal coordinates.
+\Cref{app:coordinate-free} defines the operators without coordinates
+and proves the invariance directly.
+
+Gaussian smoothing and well-posedness are separate facts.
+\Cref{prop:gaussian-score-regularity} proves that $P_t$ has a positive smooth
+density for every $t>0$ and every probability law $P_0$; no density or moment
+assumption on $P_0$ is needed for that conclusion. Smoothness at each point
+does not by itself give a global Lipschitz or linear-growth bound for the
+score. \Cref{cor:bounded-data-wellposed} gives one concrete sufficient
+condition: if $P_0$ has bounded support, then the exact score drift is
+uniformly globally Lipschitz and has linear growth on $[\delta,T]$.
+\Cref{thm:lipschitz-sde-fp} then gives well-posedness of the exact SDE and
+uniqueness of its weak Fokker--Planck evolution. Bounded support is sufficient,
+not necessary, so the main propositions retain the abstract well-posedness
+and uniqueness assumptions.
+
+We can now prove the postponed proposition.
+
+\begin{proof}[Proof of \cref{prop:exact-reversal}]
+Set $q_u=p_{T-u}$. Differentiating in reverse time and using the heat equation
+gives
+\begin{equation}
+ \partial_uq_u=-\frac12\Delta q_u.
+ \label{eq:reversed-heat}
+\end{equation}
+The proposed drift satisfies
+\begin{equation}
+ s^\star(x,T-u)q_u(x)
+ =\nabla\log p_{T-u}(x)p_{T-u}(x)
+ =\nabla q_u(x).
+ \label{eq:score-times-density}
+\end{equation}
+Substituting \cref{eq:score-times-density} into the Fokker--Planck equation
+gives
+\[
+ -\langle\nabla,s^\star(\cdot,T-u)q_u\rangle
+ +\frac12\Delta q_u
+ =-\Delta q_u+\frac12\Delta q_u
+ =-\frac12\Delta q_u
+ =\partial_uq_u.
+\]
+The candidate density has the correct initial condition $q_0=p_T$. Moreover,
+\[
+ \sup_{0\le u\le T-\delta}\int\|x\|^2q_u(x)\,dx
+ \le \E\|X_0\|^2+dT<\infty,
+\]
+so the candidate belongs to the class in which uniqueness is assumed. The
+time-marginal laws of the SDE satisfy the weak Fokker--Planck identity by
+\cref{eq:weak-fp-measures}, while the smooth density $q_u$ satisfies the
+same identity by the calculation above. Uniqueness of the probability-measure
+solution therefore gives $\Law(Y_u)=P_{T-u}$.
+\end{proof}
+
+The proof uses uniqueness in a standard way. The SDE supplies one unknown
+marginal-law evolution with initial law $P_T$. The calculation constructs a
+second solution, namely $P_{T-u}$, with the same equation and initial value.
+Uniqueness forces the two solutions to agree. The argument again identifies
+marginals, which is sufficient for the sampling theorem.
+
+\begin{example}[Gaussian data]
+\label{ex:gaussian-reverse}
+Suppose $P_0=\cN(0,\tau^2I_d)$. Then
+\[
+ P_t=\cN(0,(\tau^2+t)I_d),
+ \qquad s^\star(x,t)=-\frac{x}{\tau^2+t}.
+\]
+The reverse SDE is
+\[
+ dY_u=-\frac{Y_u}{\tau^2+T-u}\,du+d\overline B_u.
+\]
+If $v(u)$ denotes one coordinate's variance, the linear SDE gives
+\[
+ v'(u)=-\frac{2v(u)}{\tau^2+T-u}+1.
+\]
+The function $v(u)=\tau^2+T-u$ satisfies this equation and the initial
+condition $v(0)=\tau^2+T$. The score drift contracts the distribution more
+strongly than Brownian motion spreads it, so the marginal variance decreases
+at the required rate even though the reverse process adds fresh noise.
+\end{example}
+
+\section{Can a deterministic ODE reproduce the reverse marginals?}
+\label{sec:probability-flow}
+
+The reverse SDE shows that the score and Brownian noise together produce the
+desired marginal evolution. We now ask whether a randomly initialized ODE can
+produce the same marginals without adding randomness after initialization.
+
+A time-dependent velocity field $v_u$ transports a density $q_u$ according
+to the \emph{continuity equation}
+\begin{equation}
+ \partial_uq_u=-\langle\nabla,q_uv_u\rangle.
+ \label{eq:continuity-equation}
+\end{equation}
+The desired density $q_u=p_{T-u}$ satisfies
+$\partial_uq_u=-\tfrac12\Delta q_u$. If
+$v_u=c\,s^\star(\cdot,T-u)$, then
+\begin{equation}
+ -\langle\nabla,q_uv_u\rangle=-c\Delta q_u.
+ \label{eq:score-velocity-density-change}
+\end{equation}
+Matching the required density change determines $c=\tfrac12$ and gives the
+\emph{probability-flow ODE}
+\begin{equation}
+ \frac{d\widetilde Y_u}{du}
+ =\frac12s^\star(\widetilde Y_u,T-u),
+ \qquad \widetilde Y_0\sim P_T.
+ \label{eq:probability-flow-ode}
+\end{equation}
+
+\begin{proposition}[Probability flow has the reverse marginals]
+\label{prop:probability-flow}
+Assume that the ODE in \cref{eq:probability-flow-ode} is well posed and that
+its continuity equation has a unique probability-density solution with
+initial density $p_T$. Then
+\begin{equation}
+ \Law(\widetilde Y_u)=P_{T-u}
+ \qquad\text{for every }u\in[0,T-\delta].
+ \label{eq:probability-flow-marginals}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Set $q_u=p_{T-u}$ and
+$v_u=\tfrac12s^\star(\cdot,T-u)$.
+\Cref{eq:reversed-heat,eq:score-times-density} give
+\[
+ -\langle\nabla,q_uv_u\rangle
+ =-\frac12\Delta q_u
+ =\partial_uq_u.
+\]
+Thus $p_{T-u}$ solves the continuity equation and has initial density $p_T$.
+Uniqueness identifies the density of $\widetilde Y_u$ as $p_{T-u}$.
+\end{proof}
+
+The reverse SDE and probability-flow ODE have the same one-time marginals and
+different path laws:
+\begin{align*}
+ dY_u&=s^\star(Y_u,T-u)\,du+d\overline B_u,
+ &\Law(Y_u)&=P_{T-u},\\
+ \frac{d\widetilde Y_u}{du}
+ &=\frac12s^\star(\widetilde Y_u,T-u),
+ &\Law(\widetilde Y_u)&=P_{T-u}.
+\end{align*}
+The Brownian term contributes $\tfrac12\Delta q_u$ to the density evolution.
+After the noise is removed, the ODE must supply the complete density change
+through transport, so the score contribution is halved.
+
+\begin{remark}[What is halved for a general diffusion]
+\label{rem:general-probability-flow}
+For a forward SDE
+\[
+ dX_t=f(X_t,t)\,dt+g(t)\,dB_t,
+\]
+the reverse-time SDE has drift
+\[
+ -f(x,T-u)+g(T-u)^2\nabla\log p_{T-u}(x),
+\]
+whereas the reverse probability-flow ODE has velocity
+\[
+ -f(x,T-u)+\frac12g(T-u)^2\nabla\log p_{T-u}(x).
+\]
+Thus removing the noise halves the diffusion-induced score correction, not
+the entire drift. The additive Brownian process has $f=0$ and $g=1$, so in
+this lecture the complete drift happens to be halved. State-dependent
+diffusion matrices require additional divergence terms.
+\end{remark}
+
+\begin{remark}[Connection to DDIM]
+\label{rem:ddim}
+A denoising diffusion implicit model (DDIM) uses the same trained noise
+predictor and the same forward noising marginals as a DDPM, but changes the
+coupling across noise levels. Its deterministic sampler changes the reverse
+update together with removing the fresh Gaussian innovation. The deterministic
+update is not obtained by deleting the noise term from a DDPM update while
+leaving its mean unchanged.
+\end{remark}
+
+\section{Early stopping and endpoint smoothing}
+\label{sec:early-stopping}
+
+The quantitative theorem stops at $P_\delta$ because the score is guaranteed
+to exist only at positive noise levels. For every $\delta>0$, the
+Gaussian-smoothed law $P_\delta$ has a smooth positive density, including
+when $P_0$ is supported on a lower-dimensional surface or on discrete points.
+The forward coupling gives a direct comparison with the original data law.
+
+\begin{proposition}[Endpoint smoothing error]
+\label{prop:smoothing}
+For every data law $P_0$ on $\R^d$ with finite second moment,
+\begin{equation}
+ \W_2(P_0,P_\delta)\le\sqrt{d\delta}.
+ \label{eq:smoothing-error}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Couple $X_0\sim P_0$ with $X_\delta=X_0+\sqrt\delta Z$, where
+$Z\sim\cN(0,I_d)$ is independent. Then
+\[
+ \E\|X_\delta-X_0\|^2
+ =\delta\E\|Z\|^2=d\delta.
+\]
+The squared Wasserstein distance is the infimum of this cost over all
+couplings, so the displayed coupling proves the bound.
+\end{proof}
+
+Large $T$ reduces the terminal Gaussian mismatch. Small $\delta$ reduces the
+endpoint smoothing error, while the score can change rapidly as Gaussian
+smoothing vanishes. The choices of $T$, $\delta$, and the allocation of
+training and sampling steps therefore balance initialization error, endpoint
+smoothing, estimation difficulty, and computation.
+
+\Needspace{18\baselineskip}
+\section{From continuous dynamics to a finite sampler\suppmark}
+\label{sec:discretization}
+
+The continuous theorem assumes that the drift is evaluated at every instant.
+A computer evaluates the network only at finitely many noise levels. We now
+identify the additional error created by holding each network output fixed
+over one time interval.
+
+Choose a grid $0=u_0<u_1<\cdots<u_N=T-\delta$, and set
+$h_k=u_{k+1}-u_k$, $t_k=T-u_k$, and
+$h_{\max}=\max_{0\le k<N}h_k$. The Euler--Maruyama recursion is
+\begin{equation}
+ \widehat Y_{k+1}
+ =\widehat Y_k+h_k s(\widehat Y_k,t_k)+\sqrt{h_k}\,W_{k+1},
+ \qquad
+ \widehat Y_0\sim\gamma_T,
+ \qquad
+ W_{k+1}\stackrel{\mathrm{iid}}{\sim}\cN(0,I_d).
+ \label{eq:euler-sampler}
+\end{equation}
+\Cref{eq:euler-sampler} is the additive-noise analogue of the
+discrete sampler stated at the beginning of Lecture 23. The network input at
+step $k$ is the current noisy vector $\widehat Y_k$ together with its noise
+level $t_k$.
+
+To compare this recursion with the exact path, define its continuous
+interpolation $(\widehat Y^h_u)_u$ by
+\begin{equation}
+ d\widehat Y^h_u
+ =s(\widehat Y^h_{u_k},t_k)\,du+d\overline B_u,
+ \qquad u\in[u_k,u_{k+1}),
+ \qquad \widehat Y^h_0\sim\gamma_T.
+ \label{eq:frozen-drift-interpolation}
+\end{equation}
+At every grid point, this process satisfies
+$\widehat Y^h_{u_k}=\widehat Y_k$. Let
+$Q^h_\delta=\Law(\widehat Y_N)$, and let $\mathbf P$ denote the exact
+reverse path law.
+
+Two drift differences now appear. The learning error compares the exact
+score $s^\star(Y_u,T-u)$ with the learned field $s(Y_u,T-u)$ at the same state
+and time. The discretization error compares the continuously evaluated
+learned field $s(Y_u,T-u)$ with the value frozen at the start of the interval,
+$s(Y_{u_k},t_k)$. Define the accumulated squared discretization error by
+\begin{equation}
+ \mathcal D_h(s)
+ =\E_{\mathbf P}\left[\sum_{k=0}^{N-1}\int_{u_k}^{u_{k+1}}
+ \|s(Y_u,T-u)-s(Y_{u_k},t_k)\|^2\,du\right].
+ \label{eq:finite-frozen-drift-error}
+\end{equation}
+
+\begin{theorem}[Finite reverse-sampler guarantee]
+\label{thm:finite-sampler}
+Assume the conditions of \cref{thm:quantitative}, and assume that the
+change-of-measure argument applies to the frozen-drift interpolation of
+\cref{eq:euler-sampler}. Then
+\begin{equation}
+ \KL(P_\delta,Q^h_\delta)
+ \le \frac{M^2}{2T}
+ +(T-\delta)\bigl(L_{\delta,T}(s)-L_{\delta,T}(s^\star)\bigr)
+ +\mathcal D_h(s).
+ \label{eq:discrete-error-bound}
+\end{equation}
+If $\mathcal D_h(s)\le C h_{\max}$, then
+\begin{equation}
+ \KL(P_\delta,Q^h_\delta)
+ \le \frac{M^2}{2T}
+ +(T-\delta)\bigl(L_{\delta,T}(s)-L_{\delta,T}(s^\star)\bigr)
+ +C h_{\max}.
+ \label{eq:discrete-error-rate}
+\end{equation}
+\end{theorem}
+
+The theorem adds one term to the continuous guarantee. The first term is the
+terminal initialization error, the second is the accumulated learning error,
+and $\mathcal D_h(s)$ is the numerical error from freezing the drift. The
+coefficient of the learning term is twice the coefficient in
+\cref{eq:risk-to-generation}; the proof separates learning and freezing
+errors with $\|a+c\|^2\le2\|a\|^2+2\|c\|^2$. \Cref{app:finite-proof}
+gives the complete argument and sufficient regularity for
+$\mathcal D_h(s)=O(h_{\max})$.
+
+Practical stochastic samplers use nonuniform grids, higher-order corrections,
+or model-specific variance choices to reduce the number of network
+evaluations. Deterministic samplers instead discretize dynamics such as the
+probability-flow ODE. The reverse-SDE theorem and
+\cref{prop:probability-flow} identify two exact target dynamics; a numerical
+method determines how accurately a finite sequence follows the selected
+dynamics.
+
+\section{What current generators run\suppmark}
+\label{sec:modern-practice}
+
+The reverse SDE supplies both a proof object and a stochastic sampling
+construction. Ancestral DDPM sampling and other stochastic samplers implement
+finite stochastic reverse updates. Deterministic DDIM, probability-flow, and
+higher-order ODE solvers are also widely used. The preferable sampler depends
+on the trained parameterization, the number of network evaluations, the
+desired diversity, and numerical error.
+
+Modern image and video systems also use \emph{flow matching}. A
+\emph{rectified-flow model} is a flow-matching model that uses straight
+interpolations between paired noise and data samples. Flow matching chooses a
+probability path from a simple law to the data law, learns its velocity field
+by supervised regression, and integrates an ODE. Diffusion probability flows
+are members of this broader construction, while a straight rectified-flow path
+generally defines a different training target and different dynamics. Flow
+matching therefore cannot be obtained from a trained reverse SDE merely by
+removing its noise. \Cref{app:flow-matching} derives the regression target and
+compares several common path and coupling choices.
+
+Conditional image and video generators also commonly use
+\emph{classifier-free guidance}. Training sometimes removes the text or class
+condition, so the same network learns conditional and unconditional
+predictions. Sampling extrapolates from the unconditional prediction toward
+the conditional prediction. \Cref{app:classifier-free-guidance}
+derives the score identity behind this procedure and states what the guidance
+scale changes.
+
+The mathematical contribution is specific and substantial. Gaussian
+conditioning identifies a learnable target; stochastic calculus and the
+Fokker--Planck equation identify reverse stochastic and deterministic
+dynamics; change of measure explains how local score errors accumulate; and
+numerical analysis determines finite samplers. These results do not by
+themselves explain the performance of a complete generator. Latent
+representations, transformer or U-Net architectures, conditioning, guidance,
+data, optimization, compute, and evaluation remain separate parts of the
+system.
+
+\section{What changes for text generation?}
+\label{sec:text}
+
+The preceding construction relies on a canonical small perturbation of a
+continuous vector: add a small Gaussian increment. A token has no canonical
+nearby token, so text diffusion must first choose what a small corruption
+means. Two main constructions are possible.
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Continuous embeddings.} Map each token to a vector, add Gaussian
+noise in the embedding space, denoise the sequence of vectors, and map the
+final vectors back to tokens. The final projection or rounding step is an
+additional modeling choice because generated vectors can fall outside the set
+of valid token embeddings.
+
+\item \textbf{Discrete diffusion.} Define a categorical corruption process,
+often by replacing tokens with a mask symbol, and learn reverse token
+transitions or probability ratios. Masked diffusion objectives can be closely
+related to weighted masked-language-model losses.
+\end{enumerate}
+
+Masked discrete diffusion keeps the forward and reverse states as valid
+discrete sequences. Transformers can serve as denoisers in both the continuous
+and discrete formulations because self-attention shares information across
+token positions. Recent scaled diffusion language models use three training
+routes: diffusion pretraining, continued diffusion training from an
+autoregressive checkpoint, and distillation from an autoregressive teacher.
+The last two routes are different. Checkpoint initialization copies parameters
+and then minimizes a diffusion objective on text. \emph{Distillation} also uses
+the teacher's output probabilities or generated sequences as training targets.
+Distillation can transfer an expensive teacher's capabilities with much less
+new training, but diffusion language models are not defined by distillation.
+
+Autoregressive generation has a particularly natural structure for text. The
+token order supplies the exact factorization
+\begin{equation}
+ p(x_{1:H})=\prod_{h=1}^H p(x_h\mid x_{<h}),
+ \label{eq:text-autoregressive-factorization}
+\end{equation}
+without requiring a separate corruption process. Diffusion replaces the
+left-to-right construction by conditional denoising across corruption levels.
+The following observation places autoregression and masked diffusion in one
+framework.
+
+\begin{proposition}[Autoregression is one-token masked denoising]
+\label{prop:ar-as-diffusion}
+Let $p$ be a probability mass function on token sequences in $\cV^H$, and let
+$\mathtt{M}\notin\cV$ be a mask symbol. Start with the all-mask sequence. At
+reverse step $h$, the prefix $x_{<h}$ has been revealed and positions
+$h,\ldots,H$ remain masked. Draw
+\begin{equation}
+ X_h\sim p(\,\cdot\mid x_{<h})
+ \label{eq:ar-reverse-mask-update}
+\end{equation}
+and reveal the sampled token at position $h$. Use any conditional distribution
+after a zero-mass prefix, which the process does not reach. After $H$ reverse
+steps, the revealed sequence has mass function $p$. The corresponding forward
+corruption deterministically masks positions $H,H-1,\ldots,1$ in that order.
+\end{proposition}
+
+\begin{proof}
+The probability that the reverse process produces a fixed sequence
+$x_{1:H}$ is
+\[
+ \prod_{h=1}^H p(x_h\mid x_{<h})=p(x_{1:H})
+\]
+by \cref{eq:text-autoregressive-factorization}. Reversing the sequence of
+reveal operations masks the rightmost remaining visible token at each forward
+step.
+\end{proof}
+
+Practical autoregressive models and current masked diffusion models use
+different corruption and reverse-update choices within the common framework of
+\cref{prop:ar-as-diffusion}. Full-sequence masked diffusion may revise many
+positions in an arbitrary order. \emph{Block diffusion} partitions the
+output into consecutive blocks, generates the blocks from left to right, and
+uses masked denoising within the current block. Block size one gives one-token
+autoregression, while block size $H$ gives full-sequence masked diffusion.
+
+Block-size selection balances statistical, algorithmic, and hardware factors.
+A smaller block preserves more left-to-right dependence, supports
+variable-length streaming, and permits the model to cache the completed
+prefix, but it exposes less parallel work. A larger block exposes more
+positions to parallel prediction, but it asks each denoising step to maintain
+more within-block dependencies and may require more iterations before the
+block can be committed. The useful choice therefore depends jointly on
+dependency strength, the number of denoising steps, the decoding rule, output
+length, cache reuse, batch size, and hardware utilization. Current systems
+select the block size empirically from a quality--latency comparison; adaptive
+block sizes remain an active design problem.
+
+\begin{example}[Parallel token marginals can be incompatible]
+\label{ex:parallel-token-dependence}
+Suppose a two-token span is equally likely to be \texttt{New York} or
+\texttt{Los Angeles}. The marginal distribution at the first position is
+uniform on \{\texttt{New},\texttt{Los}\}, and the marginal distribution at the
+second is uniform on \{\texttt{York},\texttt{Angeles}\}. Sampling the two
+marginals independently produces an incompatible pair, such as
+\texttt{New Angeles}, with probability $1/2$. A parallel denoiser can repair
+such a pair at a later step, or it can commit fewer positions when their
+dependence is strong. Either choice reduces the speed advantage of predicting
+many tokens at once.
+\end{example}
+
+\subsection{Why images and text favor different computations}
+
+The practical difference begins with the representation. Image pixels and
+learned image latents have local geometry and substantial redundancy: nearby
+locations are strongly correlated, small vector changes have a meaningful
+interpretation, and many nearby arrays represent perceptually similar images.
+Gaussian denoising can exploit these properties through a sequence of small
+corrections. A text token is a large categorical choice. Changing one token can
+alter syntax, reference, program behavior, or the truth of a statement, and
+valid choices at distant positions can constrain one another. The difficulty
+is not merely that the vocabulary is large. Several uncertain token choices
+must often be made jointly, as \cref{ex:parallel-token-dependence} illustrates.
+
+Text also has a privileged causal order. The left-to-right factorization in
+\cref{eq:text-autoregressive-factorization} supports streaming, variable
+lengths through an end token, and efficient reuse of the completed prefix.
+Images have no equally canonical raster order; local spatial structure and
+coarse-to-fine representations are usually more useful than treating a raster
+scan as a sentence. These structural differences explain why continuous
+diffusion and flow methods became central to image synthesis while
+autoregression remained central to language modeling.
+
+The current language-model comparison also includes engineering maturity.
+Autoregressive systems have extensively optimized key--value caching,
+continuous batching, instruction tuning, tool use, and streaming. Diffusion
+language models have a less mature quality--latency frontier, serving stack,
+post-training recipe, and body of scaling evidence. Controlled scaling
+experiments nevertheless provide evidence about the remaining training gap:
+one recent study reports diffusion-to-autoregressive compute multiples of
+$12.8$ for full-sequence diffusion, $7.8$ for block size $32$, $4.6$ for block
+size $8$, and $3.0$ for block size $4$ under its compute-optimal protocol.
+The decreasing multiples show that the gap depends strongly on the model and
+block design; the nonunit multiples show that the gap has not disappeared in
+that comparison. There is no known impossibility theorem separating the two
+model families.
+
+\section{How multimodal generators combine text and images\suppmark}
+\label{sec:multimodal}
+
+A multimodal system may need to understand an image, generate an image, or
+produce an interleaved sequence of text and images. Image understanding alone
+does not require a diffusion model: a vision encoder can supply representations
+to an autoregressive language model. Systems that generate images use one of
+three common organizations.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.21\textwidth}
+>{\raggedright\arraybackslash}p{0.31\textwidth}
+>{\raggedright\arraybackslash}p{0.37\textwidth}}
+\toprule
+Organization & Representation and objective & Generation\\
+\midrule
+Modular renderer
+& An autoregressive language model or text encoder supplies a prompt,
+plan, or conditioning representation to a separate image model
+& A diffusion or rectified-flow renderer updates image latents repeatedly,
+using the condition at every update\\
+All-discrete autoregression
+& An image tokenizer maps an image to discrete visual codes; one transformer
+uses next-token prediction on text and visual codes
+& The transformer generates visual codes in a raster, block, or coarse-to-fine
+order, and a decoder maps the codes to pixels\\
+Shared hybrid model
+& One transformer processes mixed text tokens and continuous image patches;
+text uses next-token loss and images use a diffusion or flow loss
+& Text is generated autoregressively and image patches are generated by
+iterative denoising within the same backbone\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The modular organization is the closest to placing ``diffusion at the end.''
+The text representation conditions every denoising or flow step in the
+renderer. The all-discrete organization operates autoregressively on visual
+codes rather than raw pixels. Its visual tokenizer first compresses an image
+into a shorter code sequence, and its generation order can use a raster scan,
+blocks, or a coarse-to-fine sequence. Coarse-to-fine visual autoregression
+generates complete token maps from low to high resolution.
+
+Diffusion and rectified-flow models remain the leading architecture
+family for high-quality image and video synthesis. Autoregressive visual
+generators have reached the same performance class and have surpassed diffusion
+baselines in controlled benchmarks, so high-quality visual generation does not
+require diffusion. Hybrid multimodal systems keep autoregressive prediction for
+text and diffusion for continuous image representations because the two
+objectives match the structural differences described above.
+
+\section{Diffusion policies in reinforcement learning\suppmark}
+\label{sec:rl-policy}
+
+Conditional diffusion can also represent a policy. Let $C$ denote the
+information available to the policy: a state, an observation history, a goal,
+or a desired return. Let $A_0$ denote either one action or a short action
+sequence. Training corrupts $A_0$ and learns a conditional score or noise
+predictor. At decision time, the reverse process starts from action noise and
+produces
+\begin{equation}
+ A_0\sim\pi_\theta(\,\cdot\mid C).
+ \label{eq:diffusion-policy}
+\end{equation}
+Diffusion time is an internal computation used to sample an action. Environment
+time indexes actual decisions and state transitions.
+
+Three common uses differ in what the clean diffusion variable represents.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.22\textwidth}
+>{\raggedright\arraybackslash}p{0.28\textwidth}
+>{\raggedright\arraybackslash}p{0.39\textwidth}}
+\toprule
+Use & Diffused object & How the sample is used\\
+\midrule
+Diffusion policy
+& A short action sequence conditioned on recent observations
+& Execute the first action or a short prefix, observe the new state, and replan\\
+Trajectory diffusion
+& States, actions, or both over a planning horizon
+& Condition or guide denoising toward feasible, high-return trajectories\\
+Offline-RL policy
+& An action conditioned on the current state
+& Combine behavior-distribution fitting with value-based guidance or a
+value term during training\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A diffusion policy can represent multimodal action distributions beyond a
+single Gaussian action mode. The added expressivity has a cost: each
+environment decision can require several denoiser evaluations. Receding-horizon
+execution, fast samplers, and action-sequence prediction address that cost.
+The score and reverse-process analysis from the two lectures explains the
+conditional generative component. Reinforcement-learning performance also
+depends on coverage, value estimation, planning or guidance, and interaction
+with the environment.
+
+\section{Take-home messages}
+\label{sec:take-home}
+
+\begin{itemize}[leftmargin=*]
+\item The excess denoising risk is exactly the time average of
+$\E\|s(X_t,t)-s^\star(X_t,t)\|^2$. The conditional-mean decomposition, not an
+approximation, gives this identity.
+\item A one-step drift error has relative-entropy cost
+$h\|b-\widehat b\|^2/2$. Girsanov's identity adds these local costs over
+continuous time, and data processing turns path error into endpoint error.
+Gaussian initialization contributes at most $\E\|X_0\|^2/(2T)$.
+\item Tracking one Euler step with the drift-map Jacobian and a Gaussian
+Taylor expansion gives the Fokker--Planck equation. The Jacobian supplies the
+divergence term that records the drift's volume change. Uniqueness of the weak
+probability-measure evolution then proves that the exact-score reverse SDE has
+marginal law $P_{T-u}$ at reverse time $u$.
+\item The probability-flow ODE has the same one-time marginals without fresh
+randomness. For additive Brownian noising its score drift is half the reverse
+SDE drift. For a general diffusion, only the diffusion-induced score
+correction is halved.
+\item Early stopping at $\delta>0$ gives the smoothed law $P_\delta$ a score
+even when $P_0$ is singular. The endpoint smoothing error is at most
+$\sqrt{d\delta}$ in $\W_2$.
+\item A finite sampler adds numerical discretization error. Regularity near
+the low-noise endpoint determines how quickly the error decreases with the
+step size.
+\item Stochastic reverse samplers and deterministic ODE-like samplers are both
+used. Flow matching and rectified flow learn an ODE velocity for a chosen
+probability path; they are related to probability flow but define a broader
+training construction.
+\item Autoregression is a masked reverse process that reveals one token at a
+time. Block diffusion interpolates between that process and full-sequence
+masked diffusion. Larger blocks expose more parallel work but make compatible
+joint token choices harder.
+\item Image latents have local geometry and redundancy, while text supplies a
+privileged causal order and strong discrete dependencies. These structural
+differences help explain the present division: diffusion and rectified flow
+lead high-quality visual generation, while autoregression remains the dominant
+general-purpose language-model family.
+\end{itemize}
+
+\section*{Bibliographical notes}
+
+\citet{song2021sde} study score-based generation through continuous-time
+diffusions. Their framework contains both the reverse SDE and the deterministic
+ODE with the same one-time marginals. The proofs of
+\Cref{prop:exact-reversal,prop:probability-flow} specialize
+those conclusions to additive Brownian noising and derive every coefficient.
+\citet{anderson1982reverse} proves an earlier reversal theorem for a more
+general diffusion. \citet{song2021ddim} keep the usual noisy marginals and
+denoising predictor but change how random variables at different noise levels
+are coupled. The new joint process need not have the Markov property of the
+forward Brownian process in this lecture; this is the ``non-Markovian forward
+coupling'' in the DDIM construction. One member of the resulting sampler
+family is deterministic.
+
+The proof of \cref{thm:quantitative} compares complete trajectories by
+Girsanov's theorem. \Cref{app:girsanov} develops the needed argument,
+and \citet[Chapter~3]{karatzas1991brownian} give a comprehensive stochastic-
+calculus treatment. \citet{chen2023analysis} prove sampling guarantees under
+less restrictive regularity assumptions than elementary globally smooth
+analyses. \citet{oko2023minimax} study how the error of a learned distribution
+decreases as the number of training samples increases. The theorem in these
+notes uses additive Brownian noise and leaves its regularity requirements as
+explicit assumptions.
+
+\Cref{thm:lipschitz-sde-fp} uses the classical Picard--Gronwall argument for
+the SDE and a superposition principle to pass from a weak Fokker--Planck
+solution back to a path law. \citet{trevisan2016wellposedness} prove the
+superposition principle and equivalences between Fokker--Planck equations and
+diffusion processes under much weaker coefficient assumptions.
+
+Flow matching first selects intermediate distributions connecting a simple
+noise law to the data law. Training fits a vector field that transports
+samples along that path, and sampling integrates the resulting ODE.
+\citet{lipman2023flow} develop this general construction.
+\citet{liu2023rectified} study the special choice that pairs noise and data by
+straight lines; the resulting method is called \emph{rectified flow}. Unlike
+the probability-flow ODE in \cref{sec:probability-flow}, rectified flow
+chooses a new path and learns its velocity directly instead of deriving the
+velocity from a Brownian reverse SDE. \citet{esser2024sd3} use rectified flow
+in a large text-to-image model. The Sora report \citep{openai2024sora}
+describes a video model that applies a diffusion transformer to compressed
+blocks spanning both space and time, called \emph{spacetime patches}. These
+examples show why diffusion and flow methods remain central to visual
+generation. The Brownian SDE in this lecture supplies one mathematical route
+to such dynamics; rectified flow supplies a different route.
+
+\citet{tong2024cfm} formulate conditional flow matching for general source
+and target laws and study minibatch optimal-transport couplings.
+\citet{albergo2025stochastic} develop stochastic interpolants, which place ODE
+flows and SDE samplers for a selected marginal path in one framework. The
+derivations in \cref{app:flow-matching} isolate the conditional-
+expectation and Fokker--Planck arguments shared by these constructions.
+
+\citet{ho2022classifierfree} introduce classifier-free guidance. Their method
+trains conditional and unconditional predictions within one model and combines
+the predictions at sampling time. \Cref{app:classifier-free-guidance}
+connects their combination rule to the conditional and unconditional scores
+used in these notes.
+
+Text models require a choice of what to corrupt. \citet{li2022diffusionlm}
+add continuous noise to token embeddings. \citet{lou2024sedd} instead define a
+discrete corruption and learn ratios that determine its reverse transition
+probabilities. Their loss, called \emph{score entropy}, plays the role that
+denoising score matching plays for the continuous score
+$s^\star=\nabla\log p_t$ in Lecture 23. \citet{sahoo2024mdlm} replace tokens
+by a mask symbol and relate the resulting denoising loss to standard
+masked-token training.
+\citet{arriola2025block} define block diffusion: completed blocks form a causal
+prefix, while the current block is generated by masked denoising. The
+construction supports variable output lengths and key--value caching.
+\citet{kang2025parallelbench} isolate the loss from parallel token commitment
+when the uncommitted tokens have strong joint dependencies. Their analysis and
+benchmark motivate the adaptive degree of parallelism discussed after
+\cref{ex:parallel-token-dependence}.
+
+The compute multiples in the main text come from the controlled scaling study
+of \citet{wang2026computegap}. Across about 1,700 trained models, the study
+records the best negative log likelihood reached at each training-compute
+budget and compares the fitted curves. Under its protocol, exact
+likelihood evaluation gives a $12.8$-fold diffusion-to-autoregressive compute
+multiple; an encoder--decoder block architecture gives multiples $7.8$, $4.6$,
+and $3.0$ at block sizes $32$, $8$, and $4$. These experiments provide evidence
+that smaller causal blocks reduce the training gap. They also leave a gap in
+every reported configuration.
+
+Training route and distillation should not be conflated.
+\citet{nie2025llada} pretrain a masked-token diffusion model under a diffusion
+objective. \citet{gong2025diffullama} and \citet{ye2025dream} initialize from
+pretrained autoregressive weights and continue training with a diffusion
+objective. \citet{su2026opdlm} instead retain a frozen autoregressive teacher
+whose token probabilities supervise the diffusion student on student-generated
+trajectories; this additional teacher-matching objective is distillation.
+Google DeepMind describes Gemini Diffusion as experimental
+\citep{deepmind2025geminidiffusion}. The quality--latency frontier, serving
+infrastructure, instruction tuning, and scaling evidence for these systems are
+less mature than their autoregressive counterparts.
+
+The three organizations in \cref{sec:multimodal} also occur in current
+research systems. \citet{chameleon2024} and \citet{wang2024emu3} quantize
+images into discrete visual codes and train next-token models over mixed text
+and visual sequences. \citet{tian2024var} generate visual code maps from coarse
+to fine, rather than using a raster order, and report stronger ImageNet results
+than a diffusion-transformer baseline. \citet{zhou2024transfusion} use one
+transformer with next-token loss on text and diffusion loss on continuous
+image patches. These results establish autoregressive and hybrid alternatives
+to the diffusion and rectified-flow visual generators discussed above.
+
+For decision making, \citet{chi2023diffusionpolicy} generate a sequence of
+actions conditional on current observations, execute an initial part of the
+sequence, and then generate again from the new observation. Repeating this
+procedure is called \emph{receding-horizon control}. \citet{janner2022diffuser}
+generate complete state--action trajectories for planning.
+\citet{wang2023diffusionql} train an action-generating diffusion model from a
+fixed dataset and use a learned value function to prefer higher-value actions;
+learning only from a fixed dataset is the \emph{offline reinforcement
+learning} setting.
+
+\section*{Glossary}
+
+\begin{description}[style=nextline,leftmargin=1.5em,labelindent=0pt]
+\item[Brownian motion]
+A continuous-time process with independent Gaussian increments; an increment
+over an interval of length $h$ has law $\cN(0,hI_d)$.
+
+\item[Stochastic differential equation]
+A compact specification of infinitesimal drift and diffusion. The equation
+$dY_u=b(Y_u,u)du+dB_u$ corresponds to the short-step recursion
+$Y_{u+h}\approx Y_u+h b(Y_u,u)+\sqrt h Z$.
+
+\item[Fokker--Planck equation]
+The partial differential equation governing the time evolution of the density
+of a diffusion process.
+
+\item[Test function]
+A smooth compactly supported observable used to probe a probability law through
+its expectations. Applying Itô's formula to such observables gives the weak
+form of the Fokker--Planck equation.
+
+\item[Weak Fokker--Planck solution]
+A family of probability laws satisfying the test-function integral identity
+in \cref{eq:weak-fp-measures}. The word ``weak'' means that the spatial
+derivatives act on the test function; it does not mean approximate.
+
+\item[Continuity equation]
+The partial differential equation
+\(\partial_u q_u=-\langle\nabla,q_uv_u\rangle\) governing the transport of a
+density by a deterministic velocity field.
+
+\item[Reverse-time SDE]
+A diffusion indexed by decreasing forward noise level. For additive Brownian
+noising, its drift is the score of the current noisy data law.
+
+\item[Probability-flow ODE]
+A deterministic flow whose time marginals match those of a specified
+diffusion. For additive Brownian noising in reverse time, its velocity is one
+half of the score of the current noisy data law.
+
+\item[Girsanov's theorem]
+A change-of-measure result for diffusion path laws. With matching diffusion
+coefficients, the path-space relative entropy contains the time integral of
+the squared drift difference.
+
+\item[Euler--Maruyama method]
+The basic time-discretization method for an SDE, obtained by freezing the drift
+over each step and adding a Gaussian increment with the prescribed variance.
+
+\item[Flow matching]
+A supervised method for learning the velocity field of a chosen probability
+path and then sampling by integrating the resulting ODE. Diffusion probability
+flows form one possible path family; rectified flow uses a straight
+interpolation between paired noise and data samples.
+
+\item[Rectified flow]
+A flow-matching construction that learns the velocity of straight
+interpolations between paired source and data samples. The selected path need
+not equal the marginal path of a Brownian diffusion.
+
+\item[Masked token diffusion]
+A discrete text-generation process that progressively replaces tokens by a
+mask and learns reverse updates that fill or revise several token positions.
+
+\item[Block diffusion]
+A text model that generates consecutive blocks causally and uses masked
+denoising within the current block. Block size one recovers one-token
+autoregression.
+
+\item[Distillation]
+Training a student model using probabilities, scores, or generated sequences
+provided by a separate teacher model. Initializing the student from the
+teacher's parameters is not by itself distillation.
+
+\item[Image tokenizer]
+An encoder that maps an image to discrete visual codes. An autoregressive
+visual generator predicts those codes, and a decoder maps the predicted codes
+back to pixels.
+
+\item[2-Wasserstein distance]
+The square root of the minimum expected squared Euclidean distance between
+coupled random variables with the two specified marginal laws.
+
+\item[Diffusion policy]
+A conditional diffusion model whose clean variable is an action or action
+sequence and whose condition contains the information available to the policy.
+\end{description}
+
+\section{Exercises}
+\label{sec:exercises}
+
+\exerciseinstructions
+\setcounter{courseexercise}{0}
+\input{../exercises/l24-density-jacobian.tex}
+\input{../exercises/l24-ou-stationary.tex}
+\input{../exercises/l24-gaussian-reverse.tex}
+\input{../exercises/l24-path-kl.tex}
+\input{../exercises/l24-flow-couplings.tex}
+\input{../exercises/l24-classifier-free-guidance.tex}
+
+\appendix
+
+\section{Brownian motion and stochastic differential equations}
+\label[appendix]{app:sde}
+
+\Cref{app:sde} introduces the continuous-time objects independently of the
+reverse-diffusion proof. Begin with a step size $h>0$ and independent random
+vectors $Z_1,Z_2,\ldots\sim\cN(0,I_d)$. The Gaussian random walk
+\begin{equation}
+ B^h_{kh}=\sqrt h\sum_{i=1}^k Z_i,
+ \qquad k=0,1,\ldots,
+ \label{eq:gaussian-random-walk}
+\end{equation}
+has independent increments and
+\begin{equation}
+ B^h_{(k+m)h}-B^h_{kh}\sim\cN(0,mhI_d).
+ \label{eq:random-walk-increment}
+\end{equation}
+The variance of an increment equals the elapsed time. A standard
+$d$-dimensional \emph{Brownian motion} $(B_t)_{t\ge0}$ is a continuous process
+with $B_0=0$ and independent increments satisfying
+\begin{equation}
+ B_t-B_r\sim\cN(0,(t-r)I_d)
+ \qquad\text{for }0\le r<t.
+ \label{eq:brownian-increment}
+\end{equation}
+The Gaussian walks converge to Brownian motion under standard interpolations.
+In particular, $B_t\sim\cN(0,tI_d)$ for every fixed $t$.
+
+A drift field $b:\R^d\times[0,S]\to\R^d$ specifies a systematic local
+increment. The stochastic differential equation
+\begin{equation}
+ dV_u=b(V_u,u)\,du+dB_u,
+ \qquad V_0\sim\mu,
+ \label{eq:sde-appendix}
+\end{equation}
+is shorthand for the integral equation
+\begin{equation}
+ V_u=V_0+\int_0^u b(V_r,r)\,dr+B_u.
+ \label{eq:sde-integral}
+\end{equation}
+The differential notation does not assert that $B_u$ has a derivative.
+Brownian paths are almost surely nowhere differentiable.
+\Cref{eq:sde-integral} defines the process through an ordinary time integral
+and Brownian increments.
+
+Freezing the drift on a grid gives the Euler--Maruyama method
+\begin{equation}
+ V^h_{u_{k+1}}
+ =V^h_{u_k}+h_k b(V^h_{u_k},u_k)+\sqrt{h_k}\,Z_{k+1},
+ \qquad h_k=u_{k+1}-u_k.
+ \label{eq:euler-maruyama-appendix}
+\end{equation}
+Conditional on $V^h_{u_k}$, the mean increment is
+$h_kb(V^h_{u_k},u_k)$ and the covariance is $h_kI_d$. Under standard
+conditions, including global Lipschitz continuity in the state and linear
+growth of the drift, the SDE has a unique strong solution and the Euler
+approximation converges as the largest step tends to zero. Weaker conditions
+are often sufficient, but existence, uniqueness, and numerical convergence
+are logically separate claims.
+
+\subsection{Itô integration and Itô's formula}
+
+Girsanov's theorem and the weak Fokker--Planck formulation used in the
+exact-reversal proof require Itô integration. We introduce only the facts
+needed for those two arguments. Let $\cF_u$ represent the information
+available by time $u$. A process $H_u$ is \emph{adapted} if $H_u$ is
+determined by $\cF_u$; in
+particular, $H_u$ cannot depend on a future Brownian increment.
+
+For a step process
+\[
+ H_u=\sum_{k=0}^{N-1}H_k\I_{(u_k,u_{k+1}]}(u),
+ \qquad H_k\text{ is determined by }\cF_{u_k},
+\]
+the Itô integral is defined by
+\begin{equation}
+ \int_0^S\langle H_u,dB_u\rangle
+ :=\sum_{k=0}^{N-1}
+ \langle H_k,B_{u_{k+1}}-B_{u_k}\rangle.
+ \label{eq:ito-simple-integral}
+\end{equation}
+Each Brownian increment has conditional mean zero given the information at the
+left endpoint. Consequently,
+\begin{equation}
+ \E\int_0^S\langle H_u,dB_u\rangle=0,
+ \qquad
+ \E\left(\int_0^S\langle H_u,dB_u\rangle\right)^2
+ =\E\int_0^S\|H_u\|^2\,du.
+ \label{eq:ito-isometry}
+\end{equation}
+The second identity is the \emph{Itô isometry}. It extends the definition from
+adapted step processes to square-integrable adapted processes by taking
+limits in mean square.
+
+\begin{theorem}[Itô's formula for unit diffusion]
+\label{thm:ito-formula}
+Suppose $V_u$ solves \cref{eq:sde-appendix}, and let
+$f:\R^d\to\R$ have two continuous derivatives. Under the integrability
+conditions needed for the displayed terms,
+\begin{align}
+ f(V_S)-f(V_0)
+ &=\int_0^S\left(
+ \langle\nabla f(V_u),b(V_u,u)\rangle
+ +\frac12\Delta f(V_u)\right)du \notag\\
+ &\quad+\int_0^S\langle\nabla f(V_u),dB_u\rangle.
+ \label{eq:ito-formula}
+\end{align}
+\end{theorem}
+
+\begin{proof}
+Apply a second-order Taylor expansion to every increment
+$f(V_{u_{k+1}})-f(V_{u_k})$ on a fine time grid and use
+\[
+ V_{u_{k+1}}-V_{u_k}
+ =b(V_{u_k},u_k)(u_{k+1}-u_k)
+ +B_{u_{k+1}}-B_{u_k}+\text{smaller-order terms}.
+\]
+The sum of the terms linear in the drift converges to the drift part of the
+ordinary integral in \cref{eq:ito-formula}. The sum of the terms linear in the Brownian
+increments converges, by definition, to the Itô integral. Brownian quadratic
+variation satisfies
+\[
+ \sum_k
+ (B_{u_{k+1}}-B_{u_k})(B_{u_{k+1}}-B_{u_k})^\top
+ \longrightarrow S I_d,
+\]
+so the quadratic Taylor terms converge to
+$\tfrac12\int_0^S\Delta f(V_u)\,du$. The drift--drift and drift--Brownian
+quadratic terms vanish as the largest step tends to zero. Summing the Taylor
+expansions and taking the limit proves the formula.
+\end{proof}
+
+The marginal law of an SDE can be studied without assuming that the law has a
+smooth density. Let $f:\R^d\to\R$ be smooth and compactly supported. Such an
+$f$ is called a \emph{test function}. The expectation $\E[f(V_u)]$ probes the
+law of $V_u$, and the expectations for all test functions determine the law.
+Smoothness permits the use of Itô's formula. Compact support makes all terms
+integrable under minimal conditions and removes boundary terms when
+integration by parts is available.
+
+Suppose first that $V_u$ has density $q_u$. Taking expectations in Itô's
+formula and using the mean-zero identity in \cref{eq:ito-isometry} gives
+\begin{equation}
+ \frac d{du}\int f(x)q_u(x)\,dx
+ =\int\left(\langle b(x,u),\nabla f(x)\rangle
+ +\frac12\Delta f(x)\right)q_u(x)\,dx.
+ \label{eq:fokker-weak-appendix}
+\end{equation}
+The Brownian increments have size of order $\sqrt h$, so the second-order
+Taylor term contributes at order $h$ and produces $\tfrac12\Delta f$.
+Integration by parts transfers the derivatives from $f$ to $bq_u$ and $q_u$.
+Under the regularity assumptions of \cref{thm:fokker-planck},
+\cref{eq:fokker-weak-appendix} is therefore equivalent to the pointwise
+Fokker--Planck equation \cref{eq:fokker-planck}.
+
+The time-integrated form of \cref{eq:fokker-weak-appendix} still makes sense
+when the marginal law has no density. Call a family of probability measures
+$(\mu_u)_{u\in[0,S]}$
+\emph{weakly continuous} if $u\mapsto\int g\,d\mu_u$ is continuous for every
+bounded continuous function $g$. A weakly continuous family is a
+\emph{weak probability-measure solution} of the Fokker--Planck equation with
+initial law $\mu$ if
+\begin{equation}
+ \int f\,d\mu_u-\int f\,d\mu
+ =\int_0^u\int\left(
+ \langle b(x,r),\nabla f(x)\rangle+\frac12\Delta f(x)
+ \right)\mu_r(dx)\,dr
+ \label{eq:weak-fp-measures}
+\end{equation}
+for every smooth compactly supported function $f$. The word ``weak'' refers
+to moving derivatives onto the test function; it does not mean that the
+conclusion is approximate.
+
+\subsection{A standard well-posedness criterion}
+
+\begin{theorem}[Lipschitz SDE and Fokker--Planck well-posedness]
+\label{thm:lipschitz-sde-fp}
+Let $b:\R^d\times[0,S]\to\R^d$ be measurable in time. Suppose that constants
+$L,C<\infty$ satisfy
+\begin{equation}
+ \|b(x,u)-b(y,u)\|\le L\|x-y\|,
+ \qquad \|b(0,u)\|\le C
+ \label{eq:lipschitz-linear-drift}
+\end{equation}
+for every $x,y\in\R^d$ and $u\in[0,S]$. If $V_0\sim\mu$ is independent of
+$B$ and $\int\|x\|^2\mu(dx)<\infty$, then the SDE
+\begin{equation}
+ dV_u=b(V_u,u)\,du+dB_u
+ \label{eq:lipschitz-sde}
+\end{equation}
+has a unique nonexplosive strong solution. Its marginal laws form the unique
+weak probability-measure solution of \cref{eq:weak-fp-measures} among
+families satisfying
+\begin{equation}
+ \sup_{0\le u\le S}\int\|x\|^2\mu_u(dx)<\infty.
+ \label{eq:fp-second-moment-class}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Picard iteration applied to the integral equation
+\cref{eq:sde-integral} constructs a solution. The Lipschitz bound in
+\cref{eq:lipschitz-linear-drift} and Gronwall's inequality show that two
+solutions driven by the same Brownian motion and initial value agree. The same
+bounds give
+\[
+ \E\left[\sup_{0\le u\le S}\|V_u\|^2\right]<\infty,
+\]
+so the solution cannot explode in finite time. These arguments prove strong
+existence and pathwise uniqueness.
+
+Applying Itô's formula to every smooth compactly supported $f$ and taking
+expectations gives \cref{eq:weak-fp-measures}. For the converse direction, the
+superposition principle for Fokker--Planck equations says that any
+probability-measure solution of \cref{eq:weak-fp-measures} satisfying the
+displayed moment bound is the family of one-time marginals of a process that
+solves \cref{eq:lipschitz-sde}, possibly on a new probability space. The
+linear-growth bound
+$\|b(x,u)\|\le C+L\|x\|$ supplies the integrability needed by that principle.
+Global Lipschitz continuity gives uniqueness in law for the SDE, so every such
+family of marginals equals the family produced by the strong solution. This
+proves uniqueness of the weak Fokker--Planck evolution.
+\end{proof}
+
+The superposition principle is the only non-elementary input in the last
+paragraph of the proof. It converts a solution of the equation for marginal
+laws into a probability law on paths. Theorem~2.5 of
+\citet{trevisan2016wellposedness} gives a substantially more general version.
+The measure-level conclusion of \cref{thm:lipschitz-sde-fp} is enough for the
+reverse-marginal proof; no separate classical-density uniqueness theorem is
+needed.
+
+\subsection{What Gaussian smoothing guarantees}
+
+Define
+\begin{equation}
+ \varphi_t(z)=(2\pi t)^{-d/2}
+ \exp\left(-\frac{\|z\|^2}{2t}\right).
+ \label{eq:gaussian-kernel}
+\end{equation}
+
+\Needspace{0.45\textheight}
+\begin{proposition}[Gaussian smoothing and score regularity]
+\label{prop:gaussian-score-regularity}
+Let $P_0$ be any probability law on $\R^d$. For every $t>0$, the law of
+$X_t=X_0+\sqrt t Z$ has the strictly positive density
+\begin{equation}
+ p_t(x)=\int\varphi_t(x-y)P_0(dy),
+ \label{eq:gaussian-convolution-density}
+\end{equation}
+and $(t,x)\mapsto p_t(x)$ is smooth on $(0,\infty)\times\R^d$. Define the
+probability law
+\begin{equation}
+ \Pi_{t,x}(dy)
+ =\frac{\varphi_t(x-y)}{p_t(x)}P_0(dy)
+ \label{eq:gaussian-posterior-law}
+\end{equation}
+and let $m_t(x)=\int y\,\Pi_{t,x}(dy)$. In the covariance below, $Y$ has law
+$\Pi_{t,x}$. Then
+\begin{align}
+ s^\star(x,t)
+ &=\frac{m_t(x)-x}{t},
+ \label{eq:score-posterior-mean}\\
+ \nabla_xs^\star(x,t)
+ &=\frac1{t^2}\Cov_{\Pi_{t,x}}(Y)-\frac1tI_d.
+ \label{eq:score-posterior-covariance}
+\end{align}
+No density or moment assumption on $P_0$ is needed for these conclusions.
+
+If $P_0(\{y:\|y\|\le R\})=1$, then for every $t\in[\delta,T]$,
+\begin{align}
+ \|s^\star(x,t)\|
+ &\le \frac{\|x\|+R}{\delta},
+ \label{eq:bounded-data-score-growth}\\
+ \|\nabla_xs^\star(x,t)\|_{\mathrm{op}}
+ &\le \frac1\delta+\frac{R^2}{\delta^2}.
+ \label{eq:bounded-data-score-lipschitz}
+\end{align}
+For an arbitrary $P_0$, the score still satisfies the averaged bound
+\begin{equation}
+ \E\|s^\star(X_t,t)\|^2\le\frac dt.
+ \label{eq:universal-score-energy}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Conditioning on $X_0$ gives \cref{eq:gaussian-convolution-density}.
+The Gaussian kernel is strictly positive. Every derivative of the kernel with
+respect to $x$ and every derivative with respect to $t$ is a polynomial in
+$x-y$ times a Gaussian factor. On every compact subset of
+$(0,\infty)\times\R^d$, each such derivative is uniformly bounded as a
+function of $y$. Differentiation under the integral is therefore valid and
+proves smoothness without any moment assumption on $P_0$.
+
+Differentiating \cref{eq:gaussian-convolution-density} in $x$ gives
+\[
+ \nabla_xp_t(x)
+ =\int\frac{y-x}{t}\varphi_t(x-y)P_0(dy).
+\]
+Division by $p_t(x)$ proves \cref{eq:score-posterior-mean}. The integrals
+defining $m_t(x)$ are finite even without a first moment because
+$y\mapsto\|y\|\varphi_t(x-y)$ is bounded. Differentiating the normalized
+integral that defines $m_t(x)$ gives
+\[
+ \nabla_xm_t(x)=\frac1t\Cov_{\Pi_{t,x}}(Y).
+\]
+The required second moments under $\Pi_{t,x}$ are finite because
+$y\mapsto\|y\|^2\varphi_t(x-y)$ is bounded. Differentiating
+\cref{eq:score-posterior-mean} now proves
+\cref{eq:score-posterior-covariance}.
+
+Under the bounded-support assumption, $\|m_t(x)\|\le R$ and
+$\|\Cov_{\Pi_{t,x}}(Y)\|_{\mathrm{op}}\le R^2$. Substitution into
+\cref{eq:score-posterior-mean,eq:score-posterior-covariance} proves
+\cref{eq:bounded-data-score-growth,eq:bounded-data-score-lipschitz}.
+Finally, \cref{eq:population-score} and conditional Jensen's inequality give
+\[
+ \E\|s^\star(X_t,t)\|^2
+ \le\E\left\|\frac Z{\sqrt t}\right\|^2
+ =\frac dt,
+\]
+which proves \cref{eq:universal-score-energy}.
+\end{proof}
+
+\begin{corollary}[A concrete sufficient condition for the reverse processes]
+\label{cor:bounded-data-wellposed}
+Suppose $P_0(\{x:\|x\|\le R\})=1$ and $0<\delta<T$. Then the exact reverse SDE
+in \cref{eq:exact-reverse-sde} has a unique strong solution on
+$[0,T-\delta]$, and its weak Fokker--Planck equation has a unique
+probability-measure solution with uniformly bounded second moments. The
+probability-flow ODE in \cref{eq:probability-flow-ode} also has a unique
+solution, and its continuity equation has a unique probability-measure
+solution with finite second moments.
+\end{corollary}
+
+\begin{proof}
+Set $b(x,u)=s^\star(x,T-u)$. The forward noise level $T-u$ belongs to
+$[\delta,T]$, so
+\cref{eq:bounded-data-score-growth,eq:bounded-data-score-lipschitz} give the
+uniform global Lipschitz and
+linear-growth bounds in \cref{eq:lipschitz-linear-drift}. Moreover, $P_T$ has
+a finite second moment because $X_0$ is bounded and the added Gaussian has a
+finite second moment. \Cref{thm:lipschitz-sde-fp} proves the SDE and
+Fokker--Planck claims. The vector field $b/2$ is also uniformly globally
+Lipschitz with linear growth, so the probability-flow ODE has a unique global
+flow. Every solution of the associated continuity equation is the pushforward
+of $P_T$ by that flow, which proves uniqueness.
+\end{proof}
+
+Bounded support is only a simple sufficient condition. More general data laws
+can also produce a well-posed reverse process, but positive smooth densities
+alone do not establish the global bounds in
+\cref{eq:lipschitz-linear-drift}. The universal averaged estimate
+\cref{eq:universal-score-energy} likewise does not imply a pointwise
+Lipschitz bound. For the learned reverse SDE, the data assumption does not
+control the learned field $s$: one may separately assume, for example, that
+$s(\cdot,t)$ is uniformly globally Lipschitz with linear growth. The
+change-of-measure step also needs the distinct integrability conditions in
+\cref{thm:girsanov}.
+
+The forward noising SDE $dX_t=dB_t$ has solution $X_t=X_0+B_t$ and therefore
+the marginal representation $X_t\stackrel{\rm law}=X_0+\sqrt t Z$. Adding a
+drift changes the conditional mean of each short update but leaves its leading
+conditional covariance equal to $hI_d$. The common covariance makes
+the relative-entropy comparison in \cref{sec:path-kl} reduce to a squared
+drift difference.
+
+\section{Divergence, the Laplacian, and coordinate independence}
+\label[appendix]{app:coordinate-free}
+
+The coordinate formula in \cref{thm:fokker-planck} uses partial
+derivatives, but the density evolution does not depend on the choice of
+orthonormal coordinates. The Euclidean inner product supplies
+coordinate-free definitions of all the operators in that formula.
+
+For a differentiable scalar field $f:\R^d\to\R$, the gradient $\nabla f(x)$
+is the unique vector satisfying
+\begin{equation}
+ D_vf(x)=\langle\nabla f(x),v\rangle
+ \qquad\text{for every direction }v\in\R^d.
+ \label{eq:coordinate-free-gradient}
+\end{equation}
+For a differentiable vector field $J:\R^d\to\R^d$, its derivative
+$DJ(x)$ is a linear map from $\R^d$ to $\R^d$. The divergence is the trace of
+that map:
+\begin{equation}
+ \operatorname{div}J(x)=\operatorname{Tr}(DJ(x)).
+ \label{eq:coordinate-free-divergence}
+\end{equation}
+The trace of a linear map is independent of the orthonormal basis used to
+compute its matrix. Finally, the Hessian $D^2f(x)$ is the derivative of the
+gradient, and the Laplacian is
+\begin{equation}
+ \Delta f(x)=\operatorname{Tr}(D^2f(x))
+ =\operatorname{div}(\nabla f)(x).
+ \label{eq:coordinate-free-laplacian}
+\end{equation}
+With the probability flux $J=bq$, the Fokker--Planck equation becomes
+\begin{equation}
+ \partial_uq=-\operatorname{div}J+\frac12\Delta q.
+ \label{eq:coordinate-free-fokker-planck}
+\end{equation}
+
+\begin{proposition}[Invariance under orthogonal coordinates]
+\label{prop:fokker-orthogonal-invariance}
+Let $O$ be an orthogonal matrix, set $y=Ox$, and define
+\begin{equation}
+ q'(y,u)=q(O^\top y,u),
+ \qquad
+ b'(y,u)=O b(O^\top y,u).
+ \label{eq:orthogonal-transform-fields}
+\end{equation}
+Then $q$ and $b$ satisfy \cref{eq:fokker-planck} in the $x$
+coordinates if and only if $q'$ and $b'$ satisfy the same formula in the $y$
+coordinates.
+\end{proposition}
+
+\begin{proof}
+Write $J=bq$ and $J'=b'q'$. \Cref{eq:orthogonal-transform-fields}
+gives $J'(y,u)=O J(O^\top y,u)$. The chain rule gives
+\begin{align*}
+ D_yJ'(y,u)
+ &=O(D_xJ)(O^\top y,u)O^\top,\\
+ D_y^2q'(y,u)
+ &=O(D_x^2q)(O^\top y,u)O^\top.
+\end{align*}
+The trace is unchanged by orthogonal conjugation. Therefore
+\begin{align*}
+ \operatorname{div}_yJ'(y,u)
+ &=\operatorname{div}_xJ(O^\top y,u),\\
+ \Delta_yq'(y,u)
+ &=\Delta_xq(O^\top y,u).
+\end{align*}
+The time derivative satisfies
+$\partial_uq'(y,u)=\partial_uq(O^\top y,u)$. Substitution proves both
+directions of the claim.
+\end{proof}
+
+A general nonlinear coordinate change requires additional bookkeeping. A
+density is defined relative to a volume element, so its coordinate expression
+acquires a Jacobian determinant. A nonlinear transformation of Brownian
+motion also produces a state-dependent diffusion matrix and an Itô correction.
+Consequently, copying \cref{eq:fokker-planck} into arbitrary new
+coordinates without transforming the density, volume element, drift, and
+diffusion would describe a different process. On a Riemannian manifold, the
+intrinsic version uses the Riemannian volume, the metric divergence, and the
+Laplace--Beltrami operator.
+
+\section{Girsanov's theorem and path relative entropy}
+\label[appendix]{app:girsanov}
+
+\Cref{thm:girsanov-kl} compares two path laws with different drifts.
+The comparison requires a change of probability measure on the complete
+trajectory, not only a comparison of one-step Gaussian laws. Girsanov's
+theorem supplies that change of measure. We first state the theorem, then
+derive the path-relative-entropy formula, and finally apply the formula to the
+two reverse processes in the main text.
+
+Let $(B_u)_{0\le u\le S}$ be Brownian motion under a probability measure
+$\mathbf Q$, and let $(\theta_u)_{0\le u\le S}$ be an adapted process. Define
+the stochastic exponential
+\begin{equation}
+ Z_u
+ =\exp\left(
+ \int_0^u\langle\theta_r,dB_r\rangle
+ -\frac12\int_0^u\|\theta_r\|^2\,dr
+ \right).
+ \label{eq:stochastic-exponential}
+\end{equation}
+
+\begin{theorem}[Girsanov's theorem]
+\label{thm:girsanov}
+Suppose that $\theta$ satisfies Novikov's condition
+\begin{equation}
+ \E_{\mathbf Q}\exp\left(
+ \frac12\int_0^S\|\theta_u\|^2\,du
+ \right)<\infty.
+ \label{eq:novikov}
+\end{equation}
+Then $(Z_u)_{0\le u\le S}$ is a positive $\mathbf Q$-martingale with
+$\E_{\mathbf Q}Z_S=1$. Define a probability measure $\mathbf P$ by
+\begin{equation}
+ \frac{d\mathbf P}{d\mathbf Q}=Z_S.
+ \label{eq:girsanov-measure}
+\end{equation}
+The process
+\begin{equation}
+ B_u^{\mathbf P}=B_u-\int_0^u\theta_r\,dr
+ \label{eq:girsanov-brownian}
+\end{equation}
+is Brownian motion under $\mathbf P$.
+\end{theorem}
+
+\begin{proof}
+Novikov's condition is the standard exponential-martingale criterion; it
+upgrades the positive local martingale in
+\cref{eq:stochastic-exponential} to a martingale of mean one. Itô's
+formula gives
+\begin{equation}
+ dZ_u=Z_u\langle\theta_u,dB_u\rangle.
+ \label{eq:stochastic-exponential-sde}
+\end{equation}
+Set $M_u=B_u^{\mathbf P}$. For every coordinate $i$, the Itô product rule and
+\cref{eq:stochastic-exponential-sde} give
+\begin{align*}
+ d(Z_uM_u^i)
+ &=M_u^i\,dZ_u+Z_u\,dM_u^i+d[Z,M^i]_u\\
+ &=M_u^iZ_u\langle\theta_u,dB_u\rangle
+   +Z_u(dB_u^i-\theta_u^i\,du)+Z_u\theta_u^i\,du.
+\end{align*}
+The two finite-variation terms cancel, so $ZM^i$ is a
+$\mathbf Q$-local martingale. Bayes' rule for the density process $Z_u$ then
+implies that $M^i$ is a $\mathbf P$-local martingale. Subtracting the
+finite-variation integral in \cref{eq:girsanov-brownian} does not
+change quadratic covariation, and hence
+\[
+ [M^i,M^j]_u=\I\{i=j\}u.
+\]
+Lévy's characterization of Brownian motion now shows that $M$ is Brownian
+motion under $\mathbf P$.
+\end{proof}
+
+The next result accounts separately for the initial state and the conditional
+trajectory after that state has been fixed.
+
+\begin{lemma}[Chain rule for an initial state and a conditional path]
+\label{lem:path-kl-chain}
+Let
+\[
+ \mathbf P(dx,d\omega)=\mu(dx)\mathbf P^x(d\omega),
+ \qquad
+ \mathbf Q(dx,d\omega)=\nu(dx)\mathbf Q^x(d\omega).
+\]
+Suppose $\mu\ll\nu$ and $\mathbf P^x\ll\mathbf Q^x$ for $\mu$-almost every
+$x$. Then
+\begin{equation}
+ \KL(\mathbf P,\mathbf Q)
+ =\KL(\mu,\nu)
+ +\int\KL(\mathbf P^x,\mathbf Q^x)\,\mu(dx).
+ \label{eq:path-kl-chain}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+The Radon--Nikodym derivative factors as
+\[
+ \frac{d\mathbf P}{d\mathbf Q}(x,\omega)
+ =\frac{d\mu}{d\nu}(x)
+  \frac{d\mathbf P^x}{d\mathbf Q^x}(\omega).
+\]
+Take the logarithm and integrate under $\mathbf P$. The first term gives
+$\KL(\mu,\nu)$, and conditioning on $x$ in the second term gives the integral
+in \cref{eq:path-kl-chain}.
+\end{proof}
+
+\begin{proposition}[Relative entropy between two diffusion path laws]
+\label{prop:diffusion-path-kl}
+Fix an initial state $x$. Under $\mathbf Q^x$, suppose that
+\begin{equation}
+ dY_u=\widehat b_u\,du+dB_u^{\mathbf Q},
+ \qquad Y_0=x,
+ \label{eq:q-diffusion}
+\end{equation}
+where $\widehat b_u$ is adapted. Let $b_u$ be another adapted drift, set
+$\theta_u=b_u-\widehat b_u$, and assume the conditions of
+\cref{thm:girsanov}. Assume also that the SDE with drift $b_u$ is unique
+in law and that the stochastic integral below has mean zero under its path law
+$\mathbf P^x$. Then
+\begin{equation}
+ \KL(\mathbf P^x,\mathbf Q^x)
+ =\frac12\E_{\mathbf P^x}\int_0^S
+ \|b_u-\widehat b_u\|^2\,du.
+ \label{eq:conditional-diffusion-kl}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Apply \cref{thm:girsanov} under $\mathbf Q^x$ with
+$\theta_u=b_u-\widehat b_u$. \Cref{eq:q-diffusion,eq:girsanov-brownian} imply
+\[
+ dY_u=b_u\,du+dB_u^{\mathbf P}.
+\]
+Uniqueness in law identifies the changed measure with $\mathbf P^x$. Moreover,
+\begin{align*}
+ \log\frac{d\mathbf P^x}{d\mathbf Q^x}
+ &=\int_0^S\langle\theta_u,dB_u^{\mathbf Q}\rangle
+   -\frac12\int_0^S\|\theta_u\|^2\,du\\
+ &=\int_0^S\langle\theta_u,dB_u^{\mathbf P}\rangle
+   +\frac12\int_0^S\|\theta_u\|^2\,du,
+\end{align*}
+because $dB_u^{\mathbf Q}=dB_u^{\mathbf P}+\theta_u\,du$. Take expectation
+under $\mathbf P^x$. The Itô integral has mean zero, leaving
+\cref{eq:conditional-diffusion-kl}.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:girsanov-kl}]
+Set $S=T-\delta$. Conditional on $Y_0=x$, the exact and learned reverse path
+laws have respective drifts
+\[
+ b_u=s^\star(Y_u,T-u),
+ \qquad
+ \widehat b_u=s(Y_u,T-u).
+\]
+\Cref{prop:diffusion-path-kl} gives
+\begin{equation}
+ \KL(\mathbf P^x,\mathbf Q^x)
+ =\frac12\E_{\mathbf P^x}\int_0^{T-\delta}
+ \|s^\star(Y_u,T-u)-s(Y_u,T-u)\|^2\,du.
+ \label{eq:conditional-reverse-kl}
+\end{equation}
+The initial laws are $P_T$ and $\gamma_T$. Apply
+\cref{lem:path-kl-chain} with $\mu=P_T$ and $\nu=\gamma_T$, then average
+\cref{eq:conditional-reverse-kl} over $x\sim P_T$. The result is
+\cref{eq:girsanov-kl}.
+\end{proof}
+
+\section{Exact moments of a short reverse step}
+\label[appendix]{app:short-reverse}
+
+The continuous reverse SDE can also be recognized from one exact finite
+reverse conditional. Suppose the forward Brownian process advances from
+$X_t$ to $X_{t+h}=X_t+\sqrt h Z$, where $Z\sim\cN(0,I_d)$ is independent of
+$X_t$.
+
+\begin{proposition}[Conditional moments of a short reverse step]
+\label{prop:short-reverse-moments}
+Suppose $p_{t+h}$ is twice continuously differentiable and positive. Then
+\begin{align}
+ \E[X_t\mid X_{t+h}=y]
+ &=y+h s^\star(y,t+h),
+ \label{eq:short-reverse-mean}\\
+ \Cov(X_t\mid X_{t+h}=y)
+ &=hI_d+h^2\nabla^2\log p_{t+h}(y).
+ \label{eq:short-reverse-covariance}
+\end{align}
+\end{proposition}
+
+\begin{proof}
+The mean formula is Tweedie's identity from Lecture 23. For the covariance,
+write $p=p_{t+h}$ and let $\varphi_h$ be the density of
+$\cN(0,hI_d)$. Gaussian convolution gives
+\begin{equation}
+ p(y)=\E[\varphi_h(y-X_t)].
+ \label{eq:short-step-convolution}
+\end{equation}
+Differentiating twice yields
+\begin{equation}
+ \frac{\nabla^2p(y)}{p(y)}
+ =\E\left[
+ \frac{(y-X_t)(y-X_t)^\top}{h^2}-\frac1hI_d
+ \mathrel{\Big|}X_{t+h}=y\right].
+ \label{eq:short-step-second-derivative}
+\end{equation}
+The conditional mean formula gives
+$\E[y-X_t\mid X_{t+h}=y]=-h\nabla\log p(y)$. Subtracting the outer product
+of this conditional mean from the conditional second moment in
+\cref{eq:short-step-second-derivative}, and using
+\[
+ \nabla^2\log p=\frac{\nabla^2p}{p}
+ -(\nabla\log p)(\nabla\log p)^\top,
+\]
+proves \cref{eq:short-reverse-covariance}.
+\end{proof}
+
+The leading reverse mean increment is $h s^\star(y,t+h)$, and the leading
+reverse covariance is $hI_d$. The Hessian correction is order $h^2$ when the
+Hessian is bounded. The exact finite reverse conditional is generally not
+Gaussian, so these moment identities motivate the SDE without making a finite
+Gaussian update exact.
+
+\section{Flow matching: choosing a path and learning its velocity}
+\label[appendix]{app:flow-matching}
+
+The probability-flow ODE in \cref{sec:probability-flow} starts from a
+path of densities already determined by Brownian noising. Flow matching begins
+with a broader design choice: select a complete probability path from a simple
+source law to the data law, and then learn a velocity that transports the
+selected path. Different choices of interpolation and endpoint coupling lead
+to different versions of the method.
+
+Let $Z_0\sim\pi_0$ have the source law and let $X_1\sim\pi_1$ have the data
+law. A \emph{coupling} $\Pi$ specifies their joint law while retaining these
+two marginals. For every $t\in[0,1]$, let
+\begin{equation}
+ I_t=I(t,Z_0,X_1,R)
+ \label{eq:general-interpolant}
+\end{equation}
+be a differentiable interpolation, where $R$ denotes any additional
+randomness used to define the path. Assume $I_0=Z_0$ and $I_1=X_1$, and write
+$\dot I_t$ for its time derivative. The law of $I_t$ is the selected marginal
+path.
+
+\begin{proposition}[Conditional velocity transports the interpolant]
+\label{prop:conditional-flow-velocity}
+Define
+\begin{equation}
+ v^\star(x,t)=\E[\dot I_t\mid I_t=x].
+ \label{eq:conditional-flow-velocity}
+\end{equation}
+Under regularity sufficient to differentiate expectations and to make the
+continuity equation unique, the ODE
+\begin{equation}
+ \frac{dY_t}{dt}=v^\star(Y_t,t),
+ \qquad Y_0\sim\pi_0,
+ \label{eq:flow-matching-ode}
+\end{equation}
+has the same marginal law as $I_t$ for every $t\in[0,1]$. In particular,
+$Y_1\sim\pi_1$.
+\end{proposition}
+
+\begin{proof}
+Let $f$ be a smooth function with compact support. Differentiating along the
+interpolation and then conditioning on $I_t$ give
+\begin{align*}
+ \frac{d}{dt}\E[f(I_t)]
+ &=\E[\langle\nabla f(I_t),\dot I_t\rangle]\\
+ &=\E[\langle\nabla f(I_t),v^\star(I_t,t)\rangle].
+\end{align*}
+If $\rho_t$ is the density of $I_t$, integration by parts converts the last
+identity into
+\begin{equation}
+ \partial_t\rho_t=-\langle\nabla,\rho_t v^\star(\cdot,t)\rangle.
+ \label{eq:interpolant-continuity}
+\end{equation}
+The density of the ODE in \cref{eq:flow-matching-ode} satisfies the
+same continuity equation and the same initial condition. Uniqueness identifies
+the two marginal paths.
+\end{proof}
+
+The conditional expectation in \cref{eq:conditional-flow-velocity}
+can be learned by the same squared-loss principle used for denoising in
+Lecture 23.
+
+\begin{proposition}[Flow-matching risk decomposition]
+\label{prop:flow-matching-risk}
+Let $U\sim\operatorname{Unif}[0,1]$ be independent of the interpolation. For
+any measurable vector field $v$ with finite risk,
+\begin{align}
+ \E\|v(I_U,U)-\dot I_U\|^2
+ &=\E\|v(I_U,U)-v^\star(I_U,U)\|^2 \notag\\
+ &\quad+\E\|\dot I_U-v^\star(I_U,U)\|^2.
+ \label{eq:flow-matching-pythagorean}
+\end{align}
+Consequently, $v^\star$ minimizes the population flow-matching loss.
+\end{proposition}
+
+\begin{proof}
+Expand the square after adding and subtracting $v^\star(I_U,U)$. The cross
+term has conditional expectation zero because
+$v^\star(I_U,U)=\E[\dot I_U\mid I_U,U]$.
+\end{proof}
+
+The word \emph{conditional} in \emph{conditional flow matching} refers to the
+tractable target $\dot I_t$ after sampling the endpoint pair and any path
+randomness. It does not by itself mean that generation is conditioned on a
+class label or text prompt. External conditioning can be included as another
+input to the velocity field.
+
+Several common constructions fit this template.
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Gaussian conditional paths.}
+Let $X_1\sim\pi_1$ and $Z_0\sim\cN(0,I_d)$ be independent, and set
+\begin{equation}
+ I_t=\alpha(t)X_1+\sigma(t)Z_0,
+ \qquad
+ \dot I_t=\dot\alpha(t)X_1+\dot\sigma(t)Z_0,
+ \label{eq:gaussian-flow-path}
+\end{equation}
+where $\alpha(0)=0$, $\sigma(0)=1$, $\alpha(1)=1$, and $\sigma(1)=0$.
+Different schedules produce different Gaussian-smoothed paths. Some schedule
+choices reproduce the marginal paths associated with diffusion models; the
+learned ODE then represents those paths without simulating the forward SDE.
+
+\item \textbf{Straight paths and rectified flow.}
+The choice
+\begin{equation}
+ I_t=(1-t)Z_0+tX_1,
+ \qquad \dot I_t=X_1-Z_0,
+ \label{eq:straight-flow-path}
+\end{equation}
+leads to a particularly simple regression target. Rectified flow uses this
+straight interpolation and can repeat the construction: after learning one
+ODE, pair each source point with the endpoint produced by that ODE and train
+again on the new straight segments. This \emph{reflow} step changes the
+coupling and can make the learned trajectories straighter.
+
+\item \textbf{Coupling choices and optimal-transport flow matching.}
+Even with the same formula in \cref{eq:straight-flow-path}, the
+intermediate laws and the conditional velocity depend on the joint law
+$\Pi$ of $(Z_0,X_1)$. Independent pairing is simple but can produce many
+crossing segments. Optimal-transport conditional flow matching
+(OT-CFM) instead pairs source and data samples within each minibatch so as to
+reduce their total squared pairing distance. Minibatch pairing only
+approximates a coupling for the full distributions; it is not automatically
+the population optimal-transport map.
+
+\item \textbf{Stochastic interpolants.}
+A broader construction adds an independent latent vector $R$:
+\begin{equation}
+ I_t=\alpha(t)Z_0+\beta(t)X_1+\gamma(t)R,
+ \label{eq:stochastic-interpolant}
+\end{equation}
+with coefficients chosen to preserve the endpoint laws. The added term can
+shape the intermediate distributions without changing the endpoints. The
+conditional-velocity construction still gives an ODE, while learning the
+score of the intermediate density also gives SDEs with the same marginals.
+\end{enumerate}
+
+The last statement follows from the same Fokker--Planck calculation used in
+the main lecture.
+
+\begin{proposition}[An ODE--SDE family with the same marginals]
+\label{prop:ode-sde-family}
+Suppose a positive density $\rho_t$ and a velocity $v_t$ satisfy
+\begin{equation}
+ \partial_t\rho_t=-\langle\nabla,\rho_t v_t\rangle,
+ \label{eq:general-continuity-path}
+\end{equation}
+and let $s^\star(x,t)=\nabla\log\rho_t(x)$. For any nonnegative function
+$a(t)$, assume
+that the SDE
+\begin{equation}
+ dY_t=\bigl(v_t(Y_t)+a(t)s^\star(Y_t,t)\bigr)dt
+ +\sqrt{2a(t)}\,dB_t
+ \label{eq:general-ode-sde-family}
+\end{equation}
+is well posed and that its Fokker--Planck equation has a unique density
+solution. If $Y_0\sim\rho_0$, then $Y_t\sim\rho_t$ for every $t$.
+\end{proposition}
+
+\begin{proof}
+The Fokker--Planck right-hand side evaluated at $\rho_t$ is
+\begin{align*}
+ &-\langle\nabla,\rho_t(v_t+a(t)s^\star(\cdot,t))\rangle
+ +a(t)\Delta\rho_t\\
+ &\qquad=-\langle\nabla,\rho_tv_t\rangle
+ -a(t)\langle\nabla,\nabla\rho_t\rangle+a(t)\Delta\rho_t\\
+ &\qquad=-\langle\nabla,\rho_tv_t\rangle
+ =\partial_t\rho_t.
+\end{align*}
+The initial density also agrees, so uniqueness proves the claim.
+\end{proof}
+
+\Cref{prop:ode-sde-family} gives the precise relation between
+removing noise and changing drift. Removing the Brownian term does not in
+general halve the complete drift. Starting from the SDE in
+\cref{eq:general-ode-sde-family}, removing noise requires subtracting
+the diffusion-induced term $a(t)s^\star(\cdot,t)$. In the reverse Brownian
+model of the
+main lecture, $a=\tfrac12$, the ODE velocity is
+$v=\tfrac12s^\star$, and the SDE drift is $v+a s^\star=s^\star$.
+
+\section{Conditional generation and classifier-free guidance}
+\label[appendix]{app:classifier-free-guidance}
+
+Suppose that $C$ is a condition, such as a class label or text prompt. Let
+$p_t(x\mid c)$ be the noisy data density conditional on $C=c$, and let
+$p_t(x)$ be the density after averaging over conditions. Define
+\begin{equation}
+ s_c^\star(x,t)=\nabla_x\log p_t(x\mid c),
+ \qquad
+ s_0^\star(x,t)=\nabla_x\log p_t(x).
+ \label{eq:conditional-unconditional-scores}
+\end{equation}
+
+\begin{proposition}[The condition score is a classifier gradient]
+\label{prop:condition-score-difference}
+For every $c$ with positive probability and every $(x,t)$ at which the
+densities are positive and differentiable,
+\begin{equation}
+ s_c^\star(x,t)-s_0^\star(x,t)
+ =\nabla_x\log\P(C=c\mid X_t=x).
+ \label{eq:classifier-gradient-identity}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Bayes' rule gives
+\[
+ \log p_t(x\mid c)
+ =\log p_t(x)+\log\P(C=c\mid X_t=x)-\log\P(C=c).
+\]
+Differentiate with respect to $x$. The final term is constant in $x$.
+\end{proof}
+
+Classifier guidance estimates the right-hand side of
+\cref{eq:classifier-gradient-identity} with a separate classifier
+that accepts noisy inputs. Classifier-free guidance obtains the same direction
+from two outputs of the generative model. During training, the condition is
+replaced by a null condition on a random subset of examples. The network can
+then produce an unconditional estimate $s_0$ and a conditional estimate
+$s_c$. At sampling time, it uses
+\begin{equation}
+ s_{\mathrm{cfg}}(x,t;c,w)
+ =s_0(x,t)+w\bigl(s_c(x,t)-s_0(x,t)\bigr),
+ \qquad w\ge0.
+ \label{eq:classifier-free-guidance}
+\end{equation}
+Thus $w=0$ gives the unconditional field and $w=1$ gives the conditional
+field. Values $w>1$ extrapolate beyond the conditional field in the direction
+that increases compatibility with $c$. Another common convention writes
+$s_c+\lambda(s_c-s_0)$; its parameter is $\lambda=w-1$.
+
+If both score estimates are exact, then at each fixed noise level
+\begin{align}
+ s_{\mathrm{cfg}}
+ &=\nabla_x\log\left(p_t(x)\P(C=c\mid X_t=x)^w\right) \notag\\
+ &=\nabla_x\log\left(p_t(x)^{1-w}p_t(x\mid c)^w\right),
+ \label{eq:cfg-tilted-density}
+\end{align}
+where factors independent of $x$ disappear under the gradient. When the
+expression is integrable, \cref{eq:cfg-tilted-density} describes a
+tilted density at that individual noise level. For $w>1$, however, the guided
+fields across all noise levels need not be the scores of one forward-noising
+process. The guided sampler therefore changes the target distribution; it is
+not an exact conditional sampler with a larger numerical step. The purpose of
+the guidance scale is to trade coverage and diversity for stronger adherence
+to the condition.
+
+The same training device is used with noise predictors and with velocity
+predictors in flow models. The parameterization changes the algebra used to
+convert the network output into a sampler update, but the operational idea is
+the same: evaluate the model with and without the condition and combine the
+two predictions. A direct implementation usually needs two network evaluations
+per sampling step, although batching or distillation can reduce that cost.
+
+\section{Proof of the finite reverse-sampler guarantee}
+\label[appendix]{app:finite-proof}
+
+The appendix proves \cref{thm:finite-sampler}. The result is restated here
+so that the proof can be read independently.
+
+\begin{theorem}[Finite reverse-sampler guarantee, restated]
+Assume the conditions of \cref{thm:quantitative}, and assume that the
+change-of-measure argument applies to the frozen-drift interpolation in
+\cref{eq:frozen-drift-interpolation}. Then
+\begin{equation}
+ \KL(P_\delta,Q^h_\delta)
+ \le \frac{M^2}{2T}
+ +(T-\delta)\bigl(L_{\delta,T}(s)-L_{\delta,T}(s^\star)\bigr)
+ +\mathcal D_h(s).
+ \label{eq:discrete-error-bound-restated}
+\end{equation}
+If $\mathcal D_h(s)\le C h_{\max}$, the final term may be replaced by
+$C h_{\max}$.
+\end{theorem}
+
+\begin{proof}
+Apply \cref{prop:diffusion-path-kl} to the exact drift and the
+piecewise-frozen learned drift. \Cref{lem:path-kl-chain} adds the relative
+entropy between their initial laws. Data processing from the two path laws to
+their endpoint laws then gives
+\begin{equation}
+ \KL(P_\delta,Q^h_\delta)
+ \le \KL(P_T,\gamma_T)
+ +\frac12\E_{\mathbf P}\left[\sum_{k=0}^{N-1}
+ \int_{u_k}^{u_{k+1}}
+ \|s^\star(Y_u,T-u)-s(Y_{u_k},t_k)\|^2\,du\right].
+ \label{eq:discrete-path-bound}
+\end{equation}
+Insert $s(Y_u,T-u)$ between the two drifts. The difference becomes the sum
+of the learning error
+\[
+ s^\star(Y_u,T-u)-s(Y_u,T-u)
+\]
+and the frozen-drift error
+\[
+ s(Y_u,T-u)-s(Y_{u_k},t_k).
+\]
+Applying $\|a+c\|^2\le2\|a\|^2+2\|c\|^2$ in
+\cref{eq:discrete-path-bound}, using $Y_u\sim P_{T-u}$, and changing
+variables to $t=T-u$ give
+\begin{align*}
+ \KL(P_\delta,Q^h_\delta)
+ &\le \KL(P_T,\gamma_T)
+ +\int_\delta^T\E\|s^\star(X_t,t)-s(X_t,t)\|^2\,dt
+ +\mathcal D_h(s)\\
+ &=\KL(P_T,\gamma_T)
+ +(T-\delta)\bigl(L_{\delta,T}(s)-L_{\delta,T}(s^\star)\bigr)
+ +\mathcal D_h(s).
+\end{align*}
+The initialization bound in \cref{thm:quantitative} gives
+$\KL(P_T,\gamma_T)\le M^2/(2T)$ and proves
+\cref{eq:discrete-error-bound-restated}. The assumption
+$\mathcal D_h(s)\le C h_{\max}$ gives the stated rate.
+\end{proof}
+
+Here is one sufficient regularity calculation. Suppose that
+\begin{equation}
+ \|s(x,t)-s(y,r)\|
+ \le L\|x-y\|+H|t-r|^{1/2}
+ \label{eq:score-space-time-regularity}
+\end{equation}
+and that the exact reverse process satisfies
+\begin{equation}
+ \E\|Y_u-Y_{u_k}\|^2\le C_0(u-u_k)
+ \qquad\text{for }u\in[u_k,u_{k+1}].
+ \label{eq:reverse-increment-bound}
+\end{equation}
+Then \cref{eq:score-space-time-regularity} and
+$\|a+c\|^2\le2\|a\|^2+2\|c\|^2$ imply
+\begin{align*}
+ \mathcal D_h(s)
+ &\le 2(L^2C_0+H^2)
+ \sum_{k=0}^{N-1}\int_{u_k}^{u_{k+1}}(u-u_k)\,du\\
+ &= (L^2C_0+H^2)\sum_{k=0}^{N-1}h_k^2\\
+ &\le (L^2C_0+H^2)(T-\delta)h_{\max}.
+\end{align*}
+Spatial Lipschitz continuity, one-half H\"older continuity in time, and the
+increment bound therefore supply an explicit constant in the assumed
+$O(h_{\max})$ rate. The constants can deteriorate as
+$\delta\downarrow0$ because the score becomes less regular near the data
+endpoint.
+
+\footnotesize
+\begin{thebibliography}{99}
+
+\bibitem[Albergo et~al.(2025)Albergo, Boffi, and
+Vanden-Eijnden]{albergo2025stochastic}
+Michael S. Albergo, Nicholas M. Boffi, and Eric Vanden-Eijnden.
+\newblock Stochastic interpolants: A unifying framework for flows and
+diffusions.
+\newblock \emph{Journal of Machine Learning Research}, 26(209):1--80, 2025.
+\newblock \url{https://www.jmlr.org/papers/v26/23-1605.html}.
+
+\bibitem[Arriola et~al.(2025)Arriola, Gokaslan, Chiu, Yang, Qi, Han, Sahoo,
+and Kuleshov]{arriola2025block}
+Marianne Arriola et~al.
+\newblock Block diffusion: Interpolating between autoregressive and diffusion
+language models.
+\newblock In \emph{Proceedings of ICLR}, 2025.
+\newblock \url{https://arxiv.org/abs/2503.09573}.
+
+\bibitem[Anderson(1982)]{anderson1982reverse}
+Brian D. O. Anderson.
+\newblock Reverse-time diffusion equation models.
+\newblock \emph{Stochastic Processes and their Applications}, 12(3):313--326,
+1982.
+\newblock \url{https://doi.org/10.1016/0304-4149(82)90051-5}.
+
+\bibitem[Chen et~al.(2023)Chen, Lee, and Lu]{chen2023analysis}
+Hongrui Chen, Holden Lee, and Jianfeng Lu.
+\newblock Improved analysis of score-based generative modeling: User-friendly
+bounds under minimal smoothness assumptions.
+\newblock In \emph{Proceedings of ICML}, 2023.
+\newblock \url{https://proceedings.mlr.press/v202/chen23q.html}.
+
+\bibitem[Chameleon Team(2024)]{chameleon2024}
+Chameleon Team.
+\newblock Chameleon: Mixed-modal early-fusion foundation models.
+\newblock arXiv:2405.09818, 2024.
+\newblock \url{https://arxiv.org/abs/2405.09818}.
+
+\bibitem[Chi et~al.(2023)Chi, Xu, Feng, Cousineau, Du, Burchfiel, Tedrake,
+and Song]{chi2023diffusionpolicy}
+Cheng Chi et~al.
+\newblock Diffusion policy: Visuomotor policy learning via action diffusion.
+\newblock In \emph{Robotics: Science and Systems}, 2023.
+\newblock \url{https://arxiv.org/abs/2303.04137}.
+
+\bibitem[Google DeepMind(2025)]{deepmind2025geminidiffusion}
+Google DeepMind.
+\newblock Gemini Diffusion.
+\newblock Technical overview, 2025.
+\newblock \url{https://deepmind.google/models/gemini-diffusion/}.
+
+\bibitem[Esser et~al.(2024)Esser, Kulal, Blattmann, Entezari, M\"uller,
+Saini, Levi, Lorenz, Sauer, Boesel, Podell, Dockhorn, English, Lacey,
+Goodwin, Marek, and Rombach]{esser2024sd3}
+Patrick Esser et~al.
+\newblock Scaling rectified flow transformers for high-resolution image
+synthesis.
+\newblock In \emph{Proceedings of ICML}, 2024.
+\newblock \url{https://arxiv.org/abs/2403.03206}.
+
+\bibitem[Gong et~al.(2025)Gong, Agarwal, Zhang, Ye, Zheng, Li, An, Zhao, Bi,
+Han, Peng, and Kong]{gong2025diffullama}
+Shansan Gong et~al.
+\newblock Scaling diffusion language models via adaptation from autoregressive
+models.
+\newblock In \emph{Proceedings of ICLR}, 2025.
+\newblock \url{https://arxiv.org/abs/2410.17891}.
+
+\bibitem[Ho and Salimans(2022)]{ho2022classifierfree}
+Jonathan Ho and Tim Salimans.
+\newblock Classifier-free diffusion guidance.
+\newblock arXiv:2207.12598, 2022.
+\newblock \url{https://arxiv.org/abs/2207.12598}.
+
+\bibitem[Janner et~al.(2022)Janner, Du, Tenenbaum, and Levine]{janner2022diffuser}
+Michael Janner, Yilun Du, Joshua B. Tenenbaum, and Sergey Levine.
+\newblock Planning with diffusion for flexible behavior synthesis.
+\newblock In \emph{Proceedings of ICML}, 2022.
+\newblock \url{https://proceedings.mlr.press/v162/janner22a.html}.
+
+\bibitem[Kang et~al.(2025)Kang, Galim, Oh, Lee, Zeng, Zhang, Hooper, Hu, Koo,
+Cho, and Lee]{kang2025parallelbench}
+Wonjun Kang et~al.
+\newblock ParallelBench: Understanding the trade-offs of parallel decoding in
+diffusion LLMs.
+\newblock arXiv:2510.04767, 2025.
+\newblock \url{https://arxiv.org/abs/2510.04767}.
+
+\bibitem[Karatzas and Shreve(1991)]{karatzas1991brownian}
+Ioannis Karatzas and Steven E. Shreve.
+\newblock \emph{Brownian Motion and Stochastic Calculus}.
+\newblock Springer, second edition, 1991.
+\newblock \url{https://doi.org/10.1007/978-1-4612-0949-2}.
+
+\bibitem[Li et~al.(2022)Li, Thickstun, Gulrajani, Liang, and Hashimoto]{li2022diffusionlm}
+Xiang Lisa Li et~al.
+\newblock Diffusion-LM improves controllable text generation.
+\newblock In \emph{Advances in Neural Information Processing Systems}, 2022.
+\newblock \url{https://arxiv.org/abs/2205.14217}.
+
+\bibitem[Lipman et~al.(2023)Lipman, Chen, Ben-Hamu, Nickel, and Le]{lipman2023flow}
+Yaron Lipman, Ricky T. Q. Chen, Heli Ben-Hamu, Maximilian Nickel, and Matt Le.
+\newblock Flow matching for generative modeling.
+\newblock In \emph{Proceedings of ICLR}, 2023.
+\newblock \url{https://arxiv.org/abs/2210.02747}.
+
+\bibitem[Liu et~al.(2023)Liu, Gong, and Liu]{liu2023rectified}
+Xingchao Liu, Chengyue Gong, and Qiang Liu.
+\newblock Flow straight and fast: Learning to generate and transfer data with
+rectified flow.
+\newblock In \emph{Proceedings of ICLR}, 2023.
+\newblock \url{https://arxiv.org/abs/2209.03003}.
+
+\bibitem[Lou et~al.(2024)Lou, Meng, and Ermon]{lou2024sedd}
+Aaron Lou, Chenlin Meng, and Stefano Ermon.
+\newblock Discrete diffusion modeling by estimating the ratios of the data
+distribution.
+\newblock In \emph{Proceedings of ICML}, 2024.
+\newblock \url{https://arxiv.org/abs/2310.16834}.
+
+\bibitem[Nie et~al.(2025)Nie, Zhu, You, Zhang, Ou, Hu, Zhou, Lin, Wen, and Li]{nie2025llada}
+Shen Nie et~al.
+\newblock Large language diffusion models.
+\newblock arXiv:2502.09992, 2025.
+\newblock \url{https://arxiv.org/abs/2502.09992}.
+
+\bibitem[Oko et~al.(2023)Oko, Akiyama, and Suzuki]{oko2023minimax}
+Kazusato Oko, Shunta Akiyama, and Taiji Suzuki.
+\newblock Diffusion models are minimax optimal distribution estimators.
+\newblock In \emph{Proceedings of ICML}, 2023.
+\newblock \url{https://proceedings.mlr.press/v202/oko23a.html}.
+
+\bibitem[OpenAI(2024)]{openai2024sora}
+OpenAI.
+\newblock Video generation models as world simulators.
+\newblock Technical report, 2024.
+\newblock \url{https://openai.com/index/video-generation-models-as-world-simulators/}.
+
+\bibitem[Sahoo et~al.(2024)Sahoo, Arriola, Schiff, Gokaslan, Marroquin, Chiu,
+Rush, and Kuleshov]{sahoo2024mdlm}
+Subham Sekhar Sahoo et~al.
+\newblock Simple and effective masked diffusion language models.
+\newblock In \emph{Advances in Neural Information Processing Systems}, 2024.
+\newblock \url{https://arxiv.org/abs/2406.07524}.
+
+\bibitem[Song et~al.(2021)Song, Meng, and Ermon]{song2021ddim}
+Jiaming Song, Chenlin Meng, and Stefano Ermon.
+\newblock Denoising diffusion implicit models.
+\newblock In \emph{Proceedings of ICLR}, 2021.
+\newblock \url{https://arxiv.org/abs/2010.02502}.
+
+\bibitem[Song et~al.(2021)Song, Sohl-Dickstein, Kingma, Kumar, Ermon, and Poole]{song2021sde}
+Yang Song et~al.
+\newblock Score-based generative modeling through stochastic differential
+equations.
+\newblock In \emph{Proceedings of ICLR}, 2021.
+\newblock \url{https://arxiv.org/abs/2011.13456}.
+
+\bibitem[Su et~al.(2026)Su, Helwig, Parashar, Chagi, Jotsna, Zhi, Caverlee,
+Kalathil, and Ji]{su2026opdlm}
+Xingyu Su et~al.
+\newblock Data-efficient autoregressive-to-diffusion language models via
+on-policy distillation.
+\newblock arXiv:2606.06712, 2026.
+\newblock \url{https://arxiv.org/abs/2606.06712}.
+
+\bibitem[Tian et~al.(2024)Tian, Jiang, Yuan, Peng, and Wang]{tian2024var}
+Keyu Tian, Yi Jiang, Zehuan Yuan, Bingyue Peng, and Liwei Wang.
+\newblock Visual autoregressive modeling: Scalable image generation via
+next-scale prediction.
+\newblock arXiv:2404.02905, 2024.
+\newblock \url{https://arxiv.org/abs/2404.02905}.
+
+\bibitem[Tong et~al.(2024)Tong, Fatras, Malkin, Huguet, Zhang,
+Rector-Brooks, Wolf, and Bengio]{tong2024cfm}
+Alexander Tong et~al.
+\newblock Improving and generalizing flow-based generative models with
+minibatch optimal transport.
+\newblock \emph{Transactions on Machine Learning Research}, 2024.
+\newblock \url{https://arxiv.org/abs/2302.00482}.
+
+\bibitem[Trevisan(2016)]{trevisan2016wellposedness}
+Dario Trevisan.
+\newblock Well-posedness of multidimensional diffusion processes with weakly
+differentiable coefficients.
+\newblock \emph{Electronic Journal of Probability}, 21:Paper~22, 1--41, 2016.
+\newblock \url{https://doi.org/10.1214/16-EJP4453}.
+
+\bibitem[Wang et~al.(2024)Wang, Zhang, Luo, Sun, Cui, Wang, Zhang, Yueze Wang,
+Li, Yu, Ao, Min, Li, Wu, Zhao, Zhang, Dong, Liu, He, Yang, Liu, Lin, Huang,
+and Yuan]{wang2024emu3}
+Xinlong Wang et~al.
+\newblock Emu3: Next-token prediction is all you need.
+\newblock arXiv:2409.18869, 2024.
+\newblock \url{https://arxiv.org/abs/2409.18869}.
+
+\bibitem[Wang et~al.(2023)Wang, Hunt, and Zhou]{wang2023diffusionql}
+Zhendong Wang, Jonathan J. Hunt, and Mingyuan Zhou.
+\newblock Diffusion policies as an expressive policy class for offline
+reinforcement learning.
+\newblock In \emph{Proceedings of ICLR}, 2023.
+\newblock \url{https://arxiv.org/abs/2208.06193}.
+
+\bibitem[Wang et~al.(2026)Wang, He, Shi, Dumoulin, Lu, and
+Kuleshov]{wang2026computegap}
+Guanghan Wang, Bing He, Zhan Shi, Benoit Dumoulin, Hanqing Lu, and Volodymyr
+Kuleshov.
+\newblock Revisiting the $16\times$ pretraining compute gap between diffusion
+and autoregressive language models.
+\newblock arXiv:2610.17590, 2026.
+\newblock \url{https://arxiv.org/abs/2610.17590}.
+
+\bibitem[Ye et~al.(2025)Ye, Xie, Zheng, Gao, Wu, Jiang, Li, and
+Kong]{ye2025dream}
+Jiacheng Ye et~al.
+\newblock Dream 7B: Diffusion large language models.
+\newblock arXiv:2508.15487, 2025.
+\newblock \url{https://arxiv.org/abs/2508.15487}.
+
+\bibitem[Zhou et~al.(2024)Zhou, Yu, Babu, Tirumala, Yasunaga, Shamis, Kahn,
+Ma, Zettlemoyer, and Levy]{zhou2024transfusion}
+Chunting Zhou et~al.
+\newblock Transfusion: Predict the next token and diffuse images with one
+multi-modal model.
+\newblock arXiv:2408.11039, 2024.
+\newblock \url{https://arxiv.org/abs/2408.11039}.
+
+\end{thebibliography}
+
+\end{document}

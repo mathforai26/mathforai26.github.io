@@ -1,0 +1,47 @@
+\begin{exercisechunk}
+\item \textbf{Arithmetic intensity and fusion.}
+\label[exercise]{ex:l25-roofline}
+\exerciseprofile{2}{2}{2}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Use the roofline bound to identify when data movement rather than arithmetic
+limits a matrix or elementwise kernel.}
+An accelerator has peak arithmetic rate $R$ floating-point operations per
+second and slow-memory bandwidth $B$ bytes per second. Each stored scalar uses
+$s$ bytes.
+\begin{enumerate}[(a)]
+\item A kernel performs $F$ floating-point operations and moves $\mathsf Q$
+bytes. With $\cI=F/\mathsf Q$, derive
+\[
+ \frac{F}{\operatorname{time}}
+ \le \min\{R,B\cI\}.
+\]
+Show that the two terms are equal when $\cI=R/B$.
+\item Multiply two dense $m\times m$ matrices. Assume the idealized traffic
+that reads each input once and writes the output once. Derive
+\[
+ F=2m^3,
+ \qquad
+ \mathsf Q=3sm^2,
+ \qquad
+ \cI=\frac{2m}{3s}.
+\]
+Derive the condition on $m$ under which this idealized product lies on the
+compute-bound side of the roofline ridge point.
+\item Apply two coordinatewise maps successively, $y=f(x)$ and $z=g(y)$, to
+an array of $N$ scalars. Suppose the two maps use $c_f$ and $c_g$ operations
+per scalar. An unfused implementation writes and rereads $y$; a fused
+implementation retains $y$ in fast memory. Derive the two arithmetic
+intensities
+\[
+ \cI_{\rm unfused}=\frac{c_f+c_g}{4s},
+ \qquad
+ \cI_{\rm fused}=\frac{c_f+c_g}{2s}.
+\]
+\item State what conclusions parts (b) and (c) permit about the roofline lower
+bound. Identify one additional implementation property that can prevent an
+observed kernel from attaining that bound.
+\end{enumerate}
+\begin{hints}
+For part (b), compare $2m/(3s)$ with $R/B$. In part (c), count a read
+or write of one scalar as $s$ bytes.
+\end{hints}
+\end{exercisechunk}

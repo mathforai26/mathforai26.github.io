@@ -10,7 +10,7 @@
 \usepackage{../exercises/course-exercises}
 
 % Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
-\newcommand{\lecturerevised}{2026-11-07 09:52 UTC+00:00}
+\newcommand{\lecturerevised}{2026-12-06 22:06 UTC-06:00}
 \usepackage{eso-pic}
 \AddToShipoutPictureBG{%
   \AtPageLowerLeft{%
@@ -1244,7 +1244,7 @@ $\E[A_0(\widehat B)]$. The representation-error identity
 Thus it suffices to control the angle between
 $\operatorname{span}(\widehat B)$ and $\operatorname{span}(B)$.
 
-Proposition~\ref{prop:gaussian-task-moment} identifies
+\cref{prop:gaussian-task-moment} identifies
 $\operatorname{span}(B)$ as the leading eigenspace of $M_\star$ and gives
 the population eigengap
 \[
@@ -1274,7 +1274,7 @@ For this purpose, define
  Q_{tj}
  =W_{tj}-\E[W_{tj}].
 \]
-Proposition~\ref{prop:gaussian-task-moment} and $N=nT$ give
+\cref{prop:gaussian-task-moment} and $N=nT$ give
 \[
  \E[\widehat M]
  =\frac1N\sum_{t=1}^T\sum_{j=1}^n\E[W_{tj}]
@@ -1660,7 +1660,7 @@ $\sigma^2k/(n-k-1)$. Ambient ordinary least squares has risk
 $\sigma^2d/(n-d-1)$ when $n>d+1$.
 For misspecified sharing $\theta=Ba+r$ with $B^\top r=0$ and
 $\widehat B=B$, the representation error is $\|r\|_2^2$.
-Exercise~\ref{ex:l13-negative-transfer} asks you to derive the exact comparison:
+\cref{ex:l13-negative-transfer} asks you to derive the exact comparison:
 the restricted estimator has smaller expected error if and only if
 \[
  \|r\|_2^2<\frac{\sigma^2(d-k)}{n-d-1}.

@@ -8,7 +8,7 @@
 \usepackage{microtype}
 
 % Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
-\newcommand{\lecturerevised}{2026-11-24 22:19 UTC-06:00}
+\newcommand{\lecturerevised}{2026-11-25 23:11 UTC-06:00}
 \usepackage{eso-pic}
 \AddToShipoutPictureBG{%
   \AtPageLowerLeft{%
@@ -104,6 +104,10 @@ November 5, 2026
 \end{minipage}}
 \end{center}
 
+\noindent Jiabin Fan prepared the scribe of the November 5 lecture. Csaba
+Szepesv\'ari prepared and expanded the present notes.
+
+\medskip
 What do pairwise preferences identify, and what are preference objectives
 optimizing? Demonstrations supply behavior to imitate; comparisons assess
 candidate responses. Under a scalar logistic model, connected comparisons
@@ -111,6 +115,16 @@ identify reward differences. A reference policy and a KL penalty determine
 an optimal response distribution, which motivates direct preference
 optimization (DPO). The lecture also shows how model misspecification,
 restricted policy classes, and missing comparisons limit these conclusions.
+
+\noindent\textbf{Scope relative to class.}
+The class covered the preference-data setup, random-utility motivation,
+Bradley--Terry identification and cycle compatibility, the three-response
+counterexample, population log loss, the KL-regularized objective and its Gibbs
+optimizer, and the DPO reparameterization. The detailed analyses of
+design-dependent population fitting, restricted policy classes, missing
+comparisons, and finite data, together with the broader-model appendices and
+most linked exercises, were developed after class. The triangle-reduction
+exercise was assigned in class.
 
 \noindent\textbf{Reading guide.}
 We first study the comparison experiment and identification, then population

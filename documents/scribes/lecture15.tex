@@ -12,7 +12,7 @@
 \usepackage{../exercises/course-exercises}
 
 % Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
-\newcommand{\lecturerevised}{2026-11-08 23:43 UTC+01:00}
+\newcommand{\lecturerevised}{2026-12-06 21:55 UTC-06:00}
 \usepackage{eso-pic}
 \AddToShipoutPictureBG{%
   \AtPageLowerLeft{%
@@ -519,7 +519,7 @@ questions.
 
 The density results are useful, but there is a more interesting fact. Some
 functions have a bounded continuous neural-network representation of the form
-in \cref{eq:integral-representation}. Lemma~\ref{lem:mc-sparsification}
+in \cref{eq:integral-representation}. \cref{lem:mc-sparsification}
 therefore gives accurate \(m\)-term approximations for those functions. Now fix
 any \(m\) basis functions in advance, whether they come from a classical
 approximation method or from any other proposed basis. Barron's theorem says
@@ -683,7 +683,7 @@ Choose \(f\in\cB_C(\R^d)\) satisfying \(f|_Q=h\). The Fourier-to-threshold
 calculation used for
 \cref{cor:ridge-density} represents \(f-f(0)\) by a signed measure
 over ridge atoms whose total variation is at most twice the spectral moment.
-Lemma~\ref{lem:mc-sparsification} then selects \(m\) atoms. The anchored
+\cref{lem:mc-sparsification} then selects \(m\) atoms. The anchored
 constant \(f(0)\) is represented exactly. The selected ridge directions and
 biases depend on the target.
 
@@ -820,8 +820,8 @@ locations \(x_1<\cdots<x_n\), a minimum-cost interpolant can be chosen as a
 linear spline with knots among the sample locations. The minimum-cost
 interpolant need not be unique. Thus Euclidean parameter regularization in
 this neural parameterization induces total-variation regularization of the
-derivative and recovers a classical spline estimator. Exercise
-\ref{ex:l15-relu-spline-variation} derives \cref{eq:relu-spline-variation-cost}
+derivative and recovers a classical spline estimator.
+\cref{ex:l15-relu-spline-variation} derives \cref{eq:relu-spline-variation-cost}
 and computes the cost of a linear spline.
 \end{remark}
 
@@ -852,7 +852,7 @@ Consequently,
  \label{eq:F2-F1-ball-inclusion}
 \end{equation}
 Either inclusion can be strict, depending on the dictionary and feature law.
-In Exercise~\ref{ex:l15-fixed-feature-strictness}, you will prove the norm
+In \cref{ex:l15-fixed-feature-strictness}, you will prove the norm
 inequality for a discrete dictionary and show that both inclusions are strict
 for that dictionary and a specified feature law.
 The mathematical distinction is that a variation-space representation may
@@ -2449,7 +2449,7 @@ Normalize the synthesis atoms as
 The reconstruction formula in
 \cref{eq:continuous-wavelet-reconstruction} is then an integral
 representation by the atoms $\phi_{s,t}$ with total variation $B_f$.
-Lemma~\ref{lem:mc-sparsification} supplies finite sums converging to $f$ in
+\cref{lem:mc-sparsification} supplies finite sums converging to $f$ in
 $L^2$. Absorbing the normalizing factors into the coefficients gives finite
 Gaussian radial-basis-function networks.
 \end{proof}
@@ -3111,7 +3111,7 @@ prediction dynamics
  =-\frac1n\mathbf K_t(\mathbf f_t-\mathbf y).
  \label{eq:exact-ntk-dynamics}
 \end{equation}
-Equation~\eqref{eq:exact-ntk-dynamics} is not a fixed-kernel description of a
+\cref{eq:exact-ntk-dynamics} is not a fixed-kernel description of a
 finite network: the tangent features, and hence $\mathbf K_t$, generally
 change during training.
 

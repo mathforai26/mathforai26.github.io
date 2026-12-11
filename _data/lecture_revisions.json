@@ -10,15 +10,15 @@
       "documents/exercises/l1-rope.tex": "310f8fe9ace504feeb5ebb98998678cb2bfd3d689b17cab36357849e9f8f8331",
       "documents/exercises/l1-stable-softmax.tex": "8fa2fcf936922194d30dbce4ddba1458d1f6fde6a271e36bc44da8e18f263f3d",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture01.tex": "ece575ebbbcf516cf00343eb8a8a3ada4b30365b3bae5ecf596455b83c7183c5"
+      "documents/scribes/lecture01.tex": "a43eb940f6cbf0add9e421db2189cef577d2e642490afb65222102aaa0f8a401"
     },
-    "revised": "2026-11-07 09:30 UTC+00:00"
+    "revised": "2026-12-06 22:06 UTC-06:00"
   },
   "lecture02": {
     "inputs": {
       "documents/exercises/course-exercises.sty": "a8a0b728893460abd0b1708b689a22d88c39b491955d3d1841fec0c29e07a159",
       "documents/exercises/l2-bayes-not-minimax.tex": "2e10f56cf1d7bd6814cc466d77b82566e3c0abac3950d14489cf292fad4f1d18",
-      "documents/exercises/l2-coin-flip-map.tex": "c8dbbcf1d495dce25dc39710fde15e717fb7f831e3961e35579d876b975b0a1b",
+      "documents/exercises/l2-coin-flip-map.tex": "68a6315440e8db8480c0cd96839cd41f994ec50abaa460988e4f20e32d19c3b6",
       "documents/exercises/l2-complete-boxes-lower.tex": "0fd01d33c19413d2648a3969bb2580f4914ca63ac8e94c5edf0c3316311d36f2",
       "documents/exercises/l2-complete-boxes-proof.tex": "153aa1027e8e7ecb8b8280e1dd25e456e709da53c1b8a4e3d2345d6a1822ec4c",
       "documents/exercises/l2-data-coverage.tex": "fc1d27c73a4622041b3246655be67fbf27086f5698ccd6bbada9591bcd709415",
@@ -47,9 +47,9 @@
       "documents/exercises/l2-unknown-sampling-law.tex": "753c90d14a00ef47054a959ac6a46125bbd854a06a349243d137e3449052f1e9",
       "documents/exercises/l2-unseen-probability.tex": "12b574f50fd591ecd25a659633eb883d3b8e74ce35d0f4df6ea58b28368665ee",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture02.tex": "ed548aad2b1ba6c8545c916bcc6234eb2698d47494202051fde075dc8dcd3ef1"
+      "documents/scribes/lecture02.tex": "a954b68fd57ca95aeecd4eced2a307e5293ec216782ab8fd6dec10e7a933f647"
     },
-    "revised": "2026-11-07 09:52 UTC+00:00"
+    "revised": "2026-12-06 22:06 UTC-06:00"
   },
   "lecture03": {
     "inputs": {
@@ -170,24 +170,24 @@
       "documents/figures/lecture05-synthetic-plots.tex": "c0c9e94ea6a3482b03c7e3748f1f5263268a392dec4cec65565579dbb669107b",
       "documents/figures/lecture05-synthetic-results.tex": "08d0e4bba30e9dfd7bec58ac38030e483f8b8c6e56cf1958df188782568313a4",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture05.tex": "7ab0188d6823ea79818291bbcc95b64c559c95ba335fb9f6abc30e453e57dfeb"
+      "documents/scribes/lecture05.tex": "e9d82b2a02394bccabfeb59eda2bd968f2509e693e295deebfb93fbb69c81d35"
     },
-    "revised": "2026-11-18 11:06 UTC-06:00"
+    "revised": "2026-12-06 21:55 UTC-06:00"
   },
   "lecture06": {
     "inputs": {
       "documents/exercises/course-exercises.sty": "a8a0b728893460abd0b1708b689a22d88c39b491955d3d1841fec0c29e07a159",
-      "documents/exercises/l6-duplication.tex": "909418c79c7def007e8e2eb01c6e848ff9022af934deb64030543e1062b9ab15",
+      "documents/exercises/l6-duplication.tex": "a30ee2e213ff010a8885b6a028210941c5f1b22e48f6d21a75ea7643ff0837c2",
       "documents/exercises/l6-hoeffding-clt.tex": "c02e1b64163eab501cf0af23aa0d8dbffbfd827b943786806cc5d644418d0b17",
       "documents/exercises/l6-overlapping-windows.tex": "c66b8389cbff41a77d34969bf7cbed85b54441cb6ec06efee7e7a211ad6e162e",
       "documents/exercises/l6-polynomial-mixing.tex": "54bfc562d29c1f62c79d20001d7ed1621ef9e9a2f778fcd09469fc74d4d31394",
-      "documents/exercises/l6-resampling-dependence.tex": "ee930e1abd27fa5e68a9bbc4ca62e66a0dea8b5fdd270c26a0b4e38fcfd85d49",
+      "documents/exercises/l6-resampling-dependence.tex": "7101e6ae964fca227976509cdc7e2966055ddba42a0876a0b82ac39232793f0d",
       "documents/exercises/l6-resampling.tex": "6feb8175deb855093c80adebdfe6dbd694e3dd3ee581736618640afb76538363",
       "documents/exercises/l6-threshold-information.tex": "598826d1c820c440101f839a323c220108eb8da3dab4b4bb72647fe5cd30c935",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
       "documents/scribes/lecture06.tex": "7c5d9cb5cf75b4fc4e8f2d44df54df8bd403cccb8197aeea00124d8fe6cbbc37"
     },
-    "revised": "2026-11-07 09:48 UTC+00:00"
+    "revised": "2026-12-06 21:47 UTC-06:00"
   },
   "lecture07": {
     "inputs": {
@@ -248,14 +248,14 @@
       "documents/exercises/l10-flow-escape.tex": "ff6f6745a9addb86b1e29c33b6b60fa30a97e7d40a0b423d3cf3e81ae65e0439",
       "documents/exercises/l10-flow-proof-details.tex": "5a2d10250432cbcbc3f57c7b8f2a684bd8a741eb414c2808a6719861537e648b",
       "documents/exercises/l10-least-squares-selection.tex": "c7302c040d592a4c389bcf0d520f6d132532c2d30b2d5e802faef55d78f9ff7c",
-      "documents/exercises/l10-logistic-log-loss.tex": "30e1d774eb15bfd7fae403e7d7228c5d6eb39efb648f29e927c02aec42efd997",
+      "documents/exercises/l10-logistic-log-loss.tex": "683780fc351cffff7c239485e6771a13cf8a7aa32c444d52ed083b192effb931",
       "documents/exercises/l10-private-features.tex": "6f1b51677be7bba923e85bc0bb3ca0b540170a28a33e1524efd41a2c7b6cc748",
       "documents/exercises/l10-spectral-filter.tex": "8c26e72bd927ec2262a9c7477913503f790af4fa72a4037429ca120f095437e0",
       "documents/exercises/l10-two-point-reversal.tex": "f68e223fab413b4020df7594318ba2165dd805c90e679a7e7b87d2f4fec4807e",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
       "documents/scribes/lecture10.tex": "977b78287131366684a7054e8921380ada121366ece5b31783c0e85eac796cf2"
     },
-    "revised": "2026-11-07 09:59 UTC+00:00"
+    "revised": "2026-12-06 21:47 UTC-06:00"
   },
   "lecture11": {
     "inputs": {
@@ -280,9 +280,9 @@
       "documents/exercises/l11-td-lyapunov.tex": "3c9766dc14dbea0675844f08672df0ec9ca77226156a2cc2cf9e459f525f6ef6",
       "documents/exercises/l11-wide-relu.tex": "dc588f153e9b6057a231a66a6aa81087d2a25a2c95776c121ac9e1749b4a9857",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture11.tex": "2047998fd1dc1d71cb5af888233fbcea14f17cc90c16773c28e2cc0e159e0921"
+      "documents/scribes/lecture11.tex": "a15b2e98f1bc9115f103c59d8b470d939c62bdcefa52c34f776e6a6fd6c318b5"
     },
-    "revised": "2026-11-07 09:48 UTC+00:00"
+    "revised": "2026-12-08 21:53 UTC-06:00"
   },
   "lecture12": {
     "inputs": {
@@ -296,9 +296,9 @@
       "documents/exercises/l12-rotated-preconditioner.tex": "5520f4a8ffebafffb5c1719feccccfd2976ac23fd1321435e5c9e38b551051cd",
       "documents/exercises/l12-tuned-comparisons.tex": "9006ca7d08724e597e6c553d632d5ae15ae38051dd5aa8aeec06eb84e2a47c3d",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture12.tex": "00bf824a403b7407e52731f9b752ea53152d21921e067bc8a8529325248085a6"
+      "documents/scribes/lecture12.tex": "142423f302d8f75bb8d1d85d790c23d26540e43c842c2232b9c3be35db7a931b"
     },
-    "revised": "2026-11-07 09:48 UTC+00:00"
+    "revised": "2026-12-06 21:55 UTC-06:00"
   },
   "lecture13": {
     "inputs": {
@@ -313,7 +313,7 @@
       "documents/exercises/l13-transfer-envelope.tex": "aaf720db0210c8713d581d08213003c84781d2675bbc6ec92c02db5d85fd8d0a",
       "documents/exercises/l13-transfer-projection.tex": "e2c06095ff3e0a7ffd53d9514696d2237941a9b95799b81a580d6e09f57ed131",
       "documents/exercises/l2-bayes-not-minimax.tex": "2e10f56cf1d7bd6814cc466d77b82566e3c0abac3950d14489cf292fad4f1d18",
-      "documents/exercises/l2-coin-flip-map.tex": "c8dbbcf1d495dce25dc39710fde15e717fb7f831e3961e35579d876b975b0a1b",
+      "documents/exercises/l2-coin-flip-map.tex": "68a6315440e8db8480c0cd96839cd41f994ec50abaa460988e4f20e32d19c3b6",
       "documents/exercises/l2-complete-boxes-lower.tex": "0fd01d33c19413d2648a3969bb2580f4914ca63ac8e94c5edf0c3316311d36f2",
       "documents/exercises/l2-complete-boxes-proof.tex": "153aa1027e8e7ecb8b8280e1dd25e456e709da53c1b8a4e3d2345d6a1822ec4c",
       "documents/exercises/l2-data-coverage.tex": "fc1d27c73a4622041b3246655be67fbf27086f5698ccd6bbada9591bcd709415",
@@ -342,10 +342,10 @@
       "documents/exercises/l2-unknown-sampling-law.tex": "753c90d14a00ef47054a959ac6a46125bbd854a06a349243d137e3449052f1e9",
       "documents/exercises/l2-unseen-probability.tex": "12b574f50fd591ecd25a659633eb883d3b8e74ce35d0f4df6ea58b28368665ee",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture02.tex": "ed548aad2b1ba6c8545c916bcc6234eb2698d47494202051fde075dc8dcd3ef1",
-      "documents/scribes/lecture13.tex": "1ec76a73f15a7f5f1b0af9dd4641495a727e6e07399fd38e7b7c37ebeb489795"
+      "documents/scribes/lecture02.tex": "a954b68fd57ca95aeecd4eced2a307e5293ec216782ab8fd6dec10e7a933f647",
+      "documents/scribes/lecture13.tex": "282e320dc375a5850a8d84aa3fc10648d0cf75e08f6d3bd3114268eafe990b93"
     },
-    "revised": "2026-11-07 09:52 UTC+00:00"
+    "revised": "2026-12-06 22:06 UTC-06:00"
   },
   "lecture14": {
     "inputs": {
@@ -367,9 +367,9 @@
       "documents/exercises/l14-tent-robust-separation.tex": "fc052b04b69056aecff338fdee80fbfa473c7297d7445c27cd3aafa4b5daeec3",
       "documents/exercises/l14-tent-symbolic-dynamics.tex": "a2f57ff765247f977e94f43b6e245f6caabd73d242419d10f9f712f67891ca78",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture14.tex": "6069a54c3062f7d7156c4e4ef9b8289dfab715c77166e7ca8452bf25650423bf"
+      "documents/scribes/lecture14.tex": "d5fa55cf8c2ef93e6fa4d4a5f3f34923445175522331a7a615f7a1fa3a3a7f6a"
     },
-    "revised": "2026-11-18 11:08 UTC-06:00"
+    "revised": "2026-12-06 22:06 UTC-06:00"
   },
   "lecture15": {
     "inputs": {
@@ -388,18 +388,18 @@
       "documents/exercises/l15-wavelet-truncation.tex": "12bb921ad05db43c41564cfc690bfbbb0e35ae83ac86c8b507a2c7c80871b92e",
       "documents/exercises/l15-yang-entropy.tex": "6811c268f22ba21f07bd8aa9f4c58fca85ffb176b34f3ca0c1cc6caf9700393a",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture15.tex": "a0924aad27a74fd0dbf84278434cdf81b760e338da59957dcc1c2b9b49b2ba95"
+      "documents/scribes/lecture15.tex": "9f45c164917c1ff1cd57f2a6dbe130af4bd0c03ebc519e5699d6cb6648af06fc"
     },
-    "revised": "2026-11-08 23:43 UTC+01:00"
+    "revised": "2026-12-06 21:55 UTC-06:00"
   },
   "lecture16": {
     "inputs": {
       "documents/exercises/course-exercises.sty": "a8a0b728893460abd0b1708b689a22d88c39b491955d3d1841fec0c29e07a159",
       "documents/exercises/l16-autoregressive-representation.tex": "9c8b9653910764b2c04cdcd7233365493b18c91a73595eab95e9952752796bac",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture16.tex": "c00e9b25d54583fd0e7d7ee348d1355b92100e257bd955841987c49691eee0ef"
+      "documents/scribes/lecture16.tex": "438566258a3737450c2e689cf2bde1d6563cef727e01a498a0a92e6e04cd91c9"
     },
-    "revised": "2026-11-18 11:06 UTC-06:00"
+    "revised": "2026-12-06 21:58 UTC-06:00"
   },
   "lecture17": {
     "inputs": {
@@ -408,9 +408,9 @@
       "documents/exercises/l17-distinct-instructions.tex": "7799889fc2d69c951e08412e58b2512680859cc351177ebb014481c0a4885d74",
       "documents/exercises/l17-input-binding.tex": "0ece58d610f41b2feb7dcf6393678957953d547564f279dab2e3f1142bd4e888",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture17.tex": "b48b807c7a36989085bf326d3a346ce662e86b8bfe9a83f7b76ae1d70a0bb9fe"
+      "documents/scribes/lecture17.tex": "a29b29323e014fb34127d8e938758c54530f5f3c41c09eb2815b4c72da8df804"
     },
-    "revised": "2026-11-07 09:29 UTC+00:00"
+    "revised": "2026-12-06 21:58 UTC-06:00"
   },
   "lecture18": {
     "inputs": {
@@ -421,9 +421,9 @@
       "documents/exercises/l18-likelihood-support.tex": "f966a96f82aaac8086af4ad9817c00d7de2c9be7660f0f20d04bf3d2f38f59ea",
       "documents/exercises/l18-stochastic-scoring.tex": "6287abfe1538df66020c63ba511306b63139948d24fbc501b4a81823a1b2e7c2",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture18.tex": "c032699125f7bb81f84742fd8f14757f9a4d7dae14fd48767ee7f53331b62068"
+      "documents/scribes/lecture18.tex": "e700bb7fce19a16e8fd5413a186bb123acff2163c1a5ed56280eb2ea24588547"
     },
-    "revised": "2026-11-08 15:30 UTC+01:00"
+    "revised": "2026-12-06 21:55 UTC-06:00"
   },
   "lecture19": {
     "inputs": {
@@ -440,9 +440,9 @@
       "documents/exercises/l19-unanimous-comparisons.tex": "b0758d0757a0737b6f73f1f2f52d1474fdfd484d8238dc0b383412c9ad26dbe7",
       "documents/exercises/l19-unobserved-responses.tex": "a5311ca38406407f43104a0fb29bf6b6af87336941c59025ae8c6ddbf267d049",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture19.tex": "b1ff8e5b98606df5a47b2242fb3b427b80087061d89f7fe3b5127f37d4a763fd"
+      "documents/scribes/lecture19.tex": "80aae56cdb920c69681937638a9b4b3320892762f1e73c7e03515a7199070937"
     },
-    "revised": "2026-11-24 22:19 UTC-06:00"
+    "revised": "2026-11-25 23:11 UTC-06:00"
   },
   "lecture20": {
     "inputs": {
@@ -485,8 +485,53 @@
       "documents/exercises/l22-max-margin-teaching.tex": "1c624ca0e5816c3cfa1ffe791ca3dc54bff01fa37bb51a04fa1461ae9a16fb8d",
       "documents/exercises/l22-reverse-kl-exactness.tex": "6f579decc151a6d40928a59e03b15cd2df090bc17356f16b5bd7ec0ad224c4ea",
       "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture22.tex": "f9be511c395a25db9588a4b7b946ec74b4be01939ad18af47e72df8d2028b687"
+      "documents/scribes/lecture22.tex": "a99b1fd23a120577914a004bdcbf02f765b408c58a1af7977e849212d73fdcda"
     },
-    "revised": "2026-11-24 22:19 UTC-06:00"
+    "revised": "2026-12-08 21:50 UTC-06:00"
+  },
+  "lecture23": {
+    "inputs": {
+      "documents/exercises/course-exercises.sty": "a8a0b728893460abd0b1708b689a22d88c39b491955d3d1841fec0c29e07a159",
+      "documents/exercises/l23-distance-comparisons.tex": "d540040a3ea123d941b9607204d7c497c18422d20a999206b04d803f3cf9d1ae",
+      "documents/exercises/l23-gaussian-conditioning.tex": "4146a02b2f6dafd042151712ba9a1d2b148058825bc9565cf2a5d6ec57063f53",
+      "documents/exercises/l23-multiple-corruptions.tex": "98fd14a903418f6f42c44fa33a8df5a9855ac7ae68a7f4c83a566c60fdd5cd95",
+      "documents/exercises/l23-regression-risk.tex": "91365246c93ec933956d693b544ad6caf5152cd94a97fcb965fadca0ffee3dd8",
+      "documents/exercises/l23-schedule-coupling.tex": "4654a5c596aae3ddbde7c8ba044626b773696250ca606d35f7aa79b0bf1deea5",
+      "documents/exercises/l23-score-identification.tex": "e553dca3837fbdce3016ce26c0d96769633c2accd6eacafa3912fdc3bc208679",
+      "documents/exercises/l23-two-point-score.tex": "5f17873cb8c313cdf51177cae25b6826f615cc39a9be2fea0a9a3bf1818c80ca",
+      "documents/exercises/l23-wasserstein-couplings.tex": "e3ac8b0a5fefec9a87694392752b7cf4ee0131fd9e2e51cd107afbfae4a1a069",
+      "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
+      "documents/scribes/lecture23.tex": "5d3d99a536b5caa4533449d0d8293d863664f81dd30b14e722c3af6cef9ea664"
+    },
+    "revised": "2026-12-02 21:43 UTC-06:00"
+  },
+  "lecture24": {
+    "inputs": {
+      "documents/exercises/course-exercises.sty": "a8a0b728893460abd0b1708b689a22d88c39b491955d3d1841fec0c29e07a159",
+      "documents/exercises/l24-classifier-free-guidance.tex": "17094ad165cd3319c5c6e7425883ba14ac29efb6a525e3abeea215a3c4661386",
+      "documents/exercises/l24-density-jacobian.tex": "cebf2e6a0266b96fbab1a78d37288dc7f07c66f59f9e74f753037327b858d5f3",
+      "documents/exercises/l24-flow-couplings.tex": "46a4b6422e56d51e04c4bed17bf6d2a1d7d34a319b776f292318765383350edc",
+      "documents/exercises/l24-gaussian-reverse.tex": "027a25064f967cedc28b857e863d5d44085d37bbaa88e5445c8cf5d64d27812f",
+      "documents/exercises/l24-ou-stationary.tex": "67be13de02443da3b0a9cd004557734e91cc7aa8708b76d7d98ca24bf6753b13",
+      "documents/exercises/l24-path-kl.tex": "1085b4bcaff91320a23e856fdcd8df52a78c18aa52e0b1aa4b2c7e41d87ebce6",
+      "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
+      "documents/scribes/lecture24.tex": "51f02b1168f768c6bb1863420966fc272048dd091cd344d0be177572a2d212a2"
+    },
+    "revised": "2026-12-06 21:47 UTC-06:00"
+  },
+  "lecture25": {
+    "inputs": {
+      "documents/exercises/course-exercises.sty": "a8a0b728893460abd0b1708b689a22d88c39b491955d3d1841fec0c29e07a159",
+      "documents/exercises/l25-checkpointing.tex": "3d5fd70f8880029c6a5d698e54fc10a15d631535da29472a15d6a906f0455f9d",
+      "documents/exercises/l25-matrix-backprop.tex": "288e05316c52be35245b07e9080f5c99e15c70692c7cc24c7ed42272336e8e01",
+      "documents/exercises/l25-matvec-memory.tex": "f2f52f884090f3241a7ae80336e50606487129ec9821ca4cc569027f850158e1",
+      "documents/exercises/l25-online-softmax.tex": "fe883075a2cd83e39378162db3cc908da7da5057d073a9e4f42d87ce3deb5f82",
+      "documents/exercises/l25-roofline.tex": "a9f7e995916ce1f04a58f0385b73b85e63fc693e64563f45fbe484e1d64fdb7a",
+      "documents/exercises/l25-tiled-matmul.tex": "fef0f92bb8239001a354319d71492fe51cf328be313a211406691db33e329d3d",
+      "documents/exercises/l25-work-depth.tex": "137f2ecdccea42d56bc1c88f069718a780717b57e42cee3816175a9480d90639",
+      "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
+      "documents/scribes/lecture25.tex": "4bac1e1ef0c44df39c96e96d773899d35094389779e454437a037d998c86c0c1"
+    },
+    "revised": "2026-12-08 21:26 UTC-06:00"
   }
 }

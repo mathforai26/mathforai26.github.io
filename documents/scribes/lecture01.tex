@@ -11,7 +11,7 @@
 \usepackage{microtype}
 
 % Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
-\newcommand{\lecturerevised}{2026-11-07 09:30 UTC+00:00}
+\newcommand{\lecturerevised}{2026-12-06 22:06 UTC-06:00}
 \usepackage{eso-pic}
 \AddToShipoutPictureBG{%
   \AtPageLowerLeft{%
@@ -242,7 +242,7 @@ their boundaries need not have linguistic significance. Tokenization depends
 on surrounding text: prepending characters, words, or even a space can change
 the segmentation of existing text, rather than simply insert extra tokens.
 The extent of this change depends on the tokenizer's boundary rules.
-Appendix~\ref{app:tokenizer-construction} describes how tokenizers may be
+\cref{app:tokenizer-construction} describes how tokenizers may be
 constructed from a corpus.
 
 For sequence modeling, we augment the vocabulary with special control tokens
@@ -292,8 +292,8 @@ truncating it before the model produces EOS.
 
 \section{Decoder-only transformers as next-token models}
 
-The preceding section defined a probabilistic sequence model as a map from
-token prefixes to next-token distributions, \eqref{eq:sequence-model}.
+The preceding section defined a probabilistic sequence model as the map in
+\cref{eq:sequence-model} from token prefixes to next-token distributions.
 We now describe decoder-only transformers, a class of neural networks that
 power many of today's most capable AI systems. Their computations take place
 in real vector spaces: the token prefix is first embedded as a sequence of
@@ -364,7 +364,7 @@ adjusts the scale of a vector's feature coordinates; some choices also center
 them. This makes the following learned update less sensitive to the overall
 activation scale. The FFN computes a map $\operatorname{FF}_\psi:\R^d\to\R^d$ with learned
 parameters $\psi$. We lift both maps positionwise using
-\eqref{eq:positionwise-lift}, keeping their parameters fixed across positions.
+\cref{eq:positionwise-lift}, keeping their parameters fixed across positions.
 LayerNorm and RMSNorm are examples of $N_\nu$;
 see \cref{sec:normalization-maps}. Examples of FFN architectures appear in
 \cref{sec:positionwise-ffn}.
@@ -596,7 +596,7 @@ $P_{\max}\in\R^{T_{\max}\times d}$, requiring $T\leq T_{\max}$.
 This table contributes $T_{\max}d$ parameters, depending on the chosen
 maximum context length $T_{\max}$, not the current input length $T$.
 
-The matrix $H^0$ starts the composition in \eqref{eq:block-composition};
+The matrix $H^0$ starts the composition in \cref{eq:block-composition};
 \cref{sec:output-readout} specifies its final readout.
 
 \section{The component maps}
@@ -940,7 +940,7 @@ the new features into an update at the model width:
 \label{eq:mlp-vector}
 \end{equation}
 To apply this computation to all positions at once, lift it using
-\eqref{eq:positionwise-lift}. Write $\mathbf 1_n\in\R^n$ for the all-ones
+\cref{eq:positionwise-lift}. Write $\mathbf 1_n\in\R^n$ for the all-ones
 column vector; the outer products below copy each bias into every row:
 \begin{equation}
 \operatorname{FF}_\psi(R)
@@ -951,8 +951,8 @@ column vector; the outer products below copy each bias into every row:
 \end{equation}
 For example, row $i$ of $RW^1+\mathbf 1_T(b^1)^\top$ is
 $\bigl((W^1)^\top r_i+b^1\bigr)^\top$, where
-$r_i=(R_{i,:})^\top$, so the matrix formula applies
-\eqref{eq:mlp-vector} independently at each position.
+$r_i=(R_{i,:})^\top$, so \cref{eq:mlp-vector} applies independently at each
+position.
 
 \begin{remark}[Mixture of experts]
 \label{rem:moe}
@@ -1046,7 +1046,7 @@ $\nu=\gamma$ and $N_\nu=N_{0,\gamma,0}$. The centering choice and
 $\varepsilon$ are fixed.
 \end{example}
 
-The lift in \eqref{eq:positionwise-lift} normalizes each position
+The lift in \cref{eq:positionwise-lift} normalizes each position
 separately across its features: $(N_\nu(H)_{i,:})^\top=N_\nu(h_i)$.
 Within a fixed block, $N_1=N_{\nu_1}$ and $N_2=N_{\nu_2}$ abbreviate its
 two normalization maps, with separate learned parameter collections
@@ -1054,8 +1054,8 @@ $\nu_1,\nu_2$.
 
 \subsection{Layers and shared parameters}
 
-We now assemble copies of these maps in the stack
-\eqref{eq:block-composition}. At layer $\ell$, head $a$ has parameters
+We now assemble copies of these maps in the stack in
+\cref{eq:block-composition}. At layer $\ell$, head $a$ has parameters
 $\eta_{\ell,a}$, the attention output projection is $W^O_\ell$, the FFN
 has parameters $\psi_\ell$, and the normalizations have parameters
 $\nu_{\ell,1},\nu_{\ell,2}$. Thus the block's learned parameters are
@@ -1076,7 +1076,7 @@ $\operatorname{FF}^{\ell}=\operatorname{FF}_{\psi_\ell}$.
 \cref{fig:modular-transformer} across four positions and two layers.
 Let $g_i^\ell$ be the vector at position $i$ after the attention residual
 update: it is the transpose of row $i$ of $G$ in
-\eqref{eq:attention-block-diagram}, applied at layer $\ell$. The operation
+\cref{eq:attention-block-diagram}, applied at layer $\ell$. The operation
 nodes compute
 \[
 g_i^\ell=\mathcal A_{\ell,i}(h_1^\ell,\ldots,h_i^\ell),
@@ -1086,7 +1086,7 @@ h_i^{\ell+1}=\mathcal F_{\ell,i}(g_i^\ell).
 Here $\mathcal A_{\ell,i}$ includes multi-head attention, the first
 normalization, and the first residual update; $\mathcal F_{\ell,i}$ includes
 the FFN, second normalization, and second residual update from
-\eqref{eq:mlp-block-diagram}. Their parameter collections are
+\cref{eq:mlp-block-diagram}. Their parameter collections are
 \[
 \vartheta_{\ell,1}
 =(\xi_\ell,\nu_{\ell,1}),
@@ -1233,7 +1233,7 @@ discuss trained models.
 
 \subsection{Architecture examples}
 
-Figures~\ref{fig:gpt2xl} and~\ref{fig:llama3} instantiate our modular
+\cref{fig:gpt2xl,fig:llama3} instantiate our modular
 calculation for two dense decoder-only models with different normalization,
 FFNs, attention heads, and position mechanisms. They show the full residual
 paths and operation placement, including dropout. Numerical labels give
@@ -1662,8 +1662,8 @@ O_{t,:}&=A_{t,:}V
 =\sum_{j=1}^t A_{tj}v_j^\top\in\R^{1\times d_h}.
 \label{eq:cached-head}
 \end{align}
-\Cref{eq:cached-head} evaluates only the last row of
-\eqref{eq:self-attention-heads},
+\Cref{eq:cached-head} evaluates only the last row of the matrix in
+\cref{eq:self-attention-heads},
 the new query row in \cref{fig:attention-head}.
 The new query can attend to all cached positions, so no additional causal mask
 is needed in this row formula.
@@ -1818,7 +1818,7 @@ position embeddings, the modular accounting is
 \theta=(E,P_{\max},W_U,b_U,\theta_0,\ldots,\theta_{L-1}),
 \end{equation}
 where $P_{\max}$ is the full position-embedding table and
-\eqref{eq:block-parameters} explicitly lists each block's head,
+\cref{eq:block-parameters} explicitly lists each block's head,
 output-projection, FFN, and normalization parameters.
 With weight tying, $E$ determines $W_U=E$. Fixed position maps and the
 causal mask $M$ lie outside the learned parameters. For an MoE FFN,
@@ -1905,7 +1905,7 @@ shifted inputs $y_0,\ldots,y_{T-1}$ produce predictions for
 $y_1,\ldots,y_T$ in parallel under a causal mask. The notation
 $\operatorname{Embed}_{\rm src}$ and $\operatorname{Embed}_{\rm tgt}$ refers
 to the token-and-position embedding construction in
-\eqref{eq:input-embedding}; the two subscripts indicate separately learned
+\cref{eq:input-embedding}; the two subscripts indicate separately learned
 embedding parameters.
 
 \begin{figure}[ht]
@@ -1994,7 +1994,7 @@ A decoder-only model processes a single token stream and predicts its
 continuation. Similarly,
 $\mathcal B^{\rm dec}_{\ell,M}=\mathcal B_{\theta^{\rm dec}_\ell,M}$ denotes
 its independently parameterized block at depth $\ell$.
-With the triangular mask $M_{\rm causal}$ in \eqref{eq:causal-mask},
+With the triangular mask $M_{\rm causal}$ in \cref{eq:causal-mask},
 \begin{equation}
 H^0=\operatorname{Embed}(x_{1:T}),
 \qquad
@@ -2009,7 +2009,7 @@ stream.
 \paragraph{Encoder--decoder.}
 An encoder--decoder model is designed for generating a target sequence
 conditioned on a separately supplied source sequence. The encoder first
-computes $E^{L_E}$ using \eqref{eq:encoder-stack}. This matrix serves as the
+computes $E^{L_E}$ using \cref{eq:encoder-stack}. This matrix serves as the
 \emph{source memory}: it contains one contextual state for each source
 position and remains fixed while the target is generated. The target decoder
 starts from
@@ -2022,9 +2022,9 @@ abbreviate
 $\operatorname{SelfAttn}^r_M=\operatorname{SelfAttn}_{\xi^{\rm self}_r,M}$ and
 $\operatorname{FF}^r=\operatorname{FF}_{\psi_r}$.
 The map $\operatorname{SelfAttn}^r_M$ is the multi-head self-attention map defined
-in \eqref{eq:self-attention-map}; it forms queries, keys, and values from the
+in \cref{eq:self-attention-map}; it forms queries, keys, and values from the
 same matrix $U$ and applies mask $M$. The map $\operatorname{FF}^r$ is computed
-by the positionwise FFN at depth $r$; \eqref{eq:feed-forward-map} gives the
+by the positionwise FFN at depth $r$; \cref{eq:feed-forward-map} gives the
 two-layer MLP example.
 
 \emph{Cross-attention} lets each target position retrieve relevant information
@@ -2046,7 +2046,7 @@ A&=\softmax_{\rm row}\!\left(\frac{QK^\top}{\sqrt{d_h}}\right),
 Here $A\in\R^{m\times S}$ and $O\in\R^{m\times d_h}$.
 The map $\operatorname{CrossAttn}^r(U,E)$ combines several such heads,
 with separate parameters, by concatenation and an output projection as in
-\eqref{eq:self-attention-map}. Its superscript identifies the fixed collection
+\cref{eq:self-attention-map}. Its superscript identifies the fixed collection
 of cross-attention parameters at depth $r$, separate from $\xi^{\rm self}_r$
 and $\psi_r$. Write $N_{r,j}=N_{\nu_{r,j}}$ for the three positionwise
 normalization maps, $j\in\{1,2,3\}$, each with its own learned parameters.
@@ -2234,7 +2234,7 @@ code, and licensing freedoms require separate verification.
 For a maintained visual catalogue of model-level architecture diagrams,
 configuration links, and compact fact sheets, see the LLM Architecture Gallery
 of \citet{raschka2026gallery}.
-Figures~\ref{fig:gpt2xl} and~\ref{fig:llama3} are independent LaTeX
+\cref{fig:gpt2xl,fig:llama3} are independent LaTeX
 renderings of the architectures and dimensions catalogued there; the
 Llama~3 specifications were also checked against \citet{grattafiori2024}.
 
@@ -2243,7 +2243,7 @@ are due to \citet{su2021}; their position-dependent rotations of queries and
 keys expose relative displacement in the attention score.
 \Cref{eq:rope-frequencies} gives their fixed geometric frequency schedule.
 The bucketed learned
-relative-position bias in \eqref{eq:relative-position-bias} follows
+relative-position bias in \cref{eq:relative-position-bias} follows
 \citet{raffel2020}. \citet{press2022} propose ALiBi, which instead adds a fixed
 head-dependent linear penalty based on relative distance.
 

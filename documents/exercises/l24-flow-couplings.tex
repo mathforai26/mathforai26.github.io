@@ -1,0 +1,44 @@
+\begin{exercisechunk}
+\item \textbf{How the endpoint coupling changes a straight flow.}\suppmark
+\label[exercise]{ex:l24-flow-couplings}
+\exerciseprofile{3}{2}{3}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Compare regular and singular flow-matching paths with identical endpoint
+laws.}
+Let both the source and target laws be $\cN(0,1)$ on $\R$. For a
+coupling $(Z_0,X_1)$ of these laws, define
+\[
+ I_t=(1-t)Z_0+tX_1,
+ \qquad
+ v^\star(x,t)=\E[X_1-Z_0\mid I_t=x].
+\]
+Consider the aligned coupling $X_1=Z_0$, the independent coupling
+$X_1\perp Z_0$, and the anti-aligned coupling $X_1=-Z_0$.
+\begin{enumerate}[(a)]
+\item Verify that all three couplings have the prescribed source and target
+marginals, although their intermediate laws need not agree.
+\item For the aligned coupling, find the law of $I_t$ and the field
+$v^\star(x,t)$.
+\item For the independent coupling, show that
+\[
+ I_t\sim\cN(0,(1-t)^2+t^2),
+ \qquad
+ v^\star(x,t)
+ =\frac{2t-1}{(1-t)^2+t^2}x.
+\]
+Verify that the ODE $dY_t/dt=v^\star(Y_t,t)$ produces the displayed variance.
+\item For the anti-aligned coupling, show that $I_{1/2}=0$ almost surely and
+that, for $t\ne1/2$,
+\[
+ v^\star(x,t)=-\frac{2}{1-2t}x.
+\]
+Explain why a uniquely solvable deterministic ODE cannot collapse a
+nondegenerate source distribution to one point and then split that point back
+into a nondegenerate target distribution. State what this example shows about
+the role of the endpoint coupling in flow matching.
+\end{enumerate}
+\begin{hints}
+For part (c), use the conditional mean formula for a jointly Gaussian pair.
+For the variance check, if $Y_t'=a(t)Y_t$, then
+$\frac{d}{dt}\operatorname{Var}(Y_t)=2a(t)\operatorname{Var}(Y_t)$.
+\end{hints}
+\end{exercisechunk}

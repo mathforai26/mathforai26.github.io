@@ -1,0 +1,35 @@
+\begin{exercisechunk}
+\item \textbf{A square-root checkpoint schedule.}
+\label[exercise]{ex:l25-checkpointing}
+\exerciseprofile{2}{2}{2}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Quantify how recomputation reduces activation storage in a chain of layers.}
+Consider a chain of $L$ differentiable layers. Every layer-boundary activation
+contains $A$ scalars. Assume for simplicity that a positive integer $k$ divides
+$L$. Store the activations at the boundaries of segments containing $k$
+layers. During the backward pass, recompute and temporarily retain the
+internal activations of one segment at a time.
+\begin{enumerate}[(a)]
+\item Show that the stored segment boundaries use $O(AL/k)$ scalars and the
+active segment uses $O(Ak)$ scalars. Conclude that peak activation storage is
+\[
+ O\left(A\left(\frac{L}{k}+k\right)\right).
+\]
+\item Prove
+\[
+ \frac{L}{k}+k\ge2\sqrt L
+\]
+and show that choosing $k$ within one integer of $\sqrt L$ gives
+$O(A\sqrt L)$ peak storage.
+\item Compare the number of forward layer evaluations with and without this
+schedule. Show that every layer is evaluated at most once more than in the
+original forward pass.
+\item Let $A=\Theta(nTd)$ for a transformer hidden state. Compare the
+checkpoint storage order with storing all $L$ hidden states. State why this
+comparison does not include a materialized $T\times T$ attention matrix, and
+name the lecture method that removes that matrix from slow-memory storage.
+\end{enumerate}
+\begin{hints}
+For part (b), apply the arithmetic--geometric mean inequality to $L/k$ and
+$k$, or complete the square after substituting $k=u\sqrt L$.
+\end{hints}
+\end{exercisechunk}

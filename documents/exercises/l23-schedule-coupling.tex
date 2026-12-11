@@ -1,0 +1,48 @@
+\begin{exercisechunk}
+\item \textbf{Marginals and couplings of a Gaussian noising schedule.}\suppmark
+\label[exercise]{ex:l23-schedule-coupling}
+\exerciseprofile{2}{2}{2}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Distinguish the marginal law needed by denoising training from the joint law
+of the gradual forward chain.}
+Let $0<\beta_j<1$, $\alpha_j=1-\beta_j$, and
+$\overline\alpha_j=\prod_{k=1}^j\alpha_k$, and
+$\overline\beta_j=1-\overline\alpha_j$. Consider the Markov chain
+\[
+ X_j=\sqrt{\alpha_j}X_{j-1}+\sqrt{\beta_j}Z_j,
+\]
+where $Z_1,\ldots,Z_K$ are independent standard Gaussian vectors and are
+independent of $X_0$.
+\begin{enumerate}[(a)]
+\item Fix $i<j$. Show that the Markov chain has conditional cross-covariance
+\[
+ \operatorname{Cov}(X_i,X_j\mid X_0)
+ =\sqrt{\frac{\overline\alpha_j}{\overline\alpha_i}}
+   \overline\beta_i I_d.
+\]
+\item Let one Gaussian vector $Z\sim\mathcal N(0,I_d)$ be used at every level:
+\[
+ \widetilde X_j=\sqrt{\overline\alpha_j}X_0
+       +\sqrt{\overline\beta_j}Z.
+\]
+Show that
+\(\mathcal L(\widetilde X_j\mid X_0)=\mathcal L(X_j\mid X_0)\) for every $j$
+and that
+\[
+ \operatorname{Cov}(\widetilde X_i,\widetilde X_j\mid X_0)
+ =\sqrt{\overline\beta_i\overline\beta_j}I_d.
+\]
+Explain why this covariance generally differs from the answer to part (a).
+\item Let $f_j$ be integrable functions. Prove that
+\[
+ \sum_{j=1}^K\mathbb E[f_j(X_j)]
+ =\sum_{j=1}^K\mathbb E[f_j(\widetilde X_j)].
+\]
+Explain why the coupling across levels does not affect a training iteration
+that samples only one level, and identify what can change when several levels
+are evaluated for one clean example.
+\end{enumerate}
+\begin{hints}
+For part (a), write $X_j$ as a scaled copy of $X_i$ plus Gaussian increments
+that are independent of $X_i$ conditional on $X_0$.
+\end{hints}
+\end{exercisechunk}

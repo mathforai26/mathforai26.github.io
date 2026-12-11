@@ -1,0 +1,42 @@
+\begin{exercisechunk}
+\item \textbf{Couplings and 2-Wasserstein distance.}
+\label[exercise]{ex:l23-wasserstein-couplings}
+\exerciseprofile{2}{2}{2}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Use couplings to derive and interpret Wasserstein bounds.}
+Let $P$ and $Q$ be probability laws on $\mathbb R^d$ with finite second
+moments. Recall that
+\[
+ \mathsf W_2(P,Q)
+ =\inf_{(V,W)}\left(\mathbb E\|V-W\|^2\right)^{1/2},
+\]
+where the infimum is over all pairs with
+$\mathcal L(V)=P$ and $\mathcal L(W)=Q$.
+\begin{enumerate}[(a)]
+\item Prove that
+\[
+ \mathsf W_2(\delta_x,\delta_y)=\|x-y\|
+ \qquad\text{for every }x,y\in\mathbb R^d.
+\]
+\item Let $X_0\sim P_0$, let $Z\sim\mathcal N(0,I_d)$ be independent, and
+let $P_\delta=\mathcal L(X_0+\sqrt\delta Z)$. Use the coupling supplied by
+these random variables to prove
+\[
+ \mathsf W_2(P_0,P_\delta)\le\sqrt{d\delta}.
+\]
+Explain why the calculation gives an upper bound rather than necessarily the
+exact Wasserstein distance.
+\item Let $f:\mathbb R^d\to\mathbb R$ be $L$-Lipschitz and integrable under
+$P$ and $Q$. Prove
+\[
+ \left|\mathbb E_P[f]-\mathbb E_Q[f]\right|
+ \le L\mathsf W_2(P,Q).
+\]
+\item State two limitations of the conclusion ``$\mathsf W_2(P,Q)$ is
+small'': one concerning the coupling and one concerning the Euclidean
+representation in which the distance is computed.
+\end{enumerate}
+\begin{hints}
+For part (c), prove the bound for an arbitrary coupling and use
+Cauchy--Schwarz before taking the infimum.
+\end{hints}
+\end{exercisechunk}

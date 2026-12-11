@@ -1,0 +1,34 @@
+\begin{exercisechunk}
+\item \textbf{When endpoint data processing loses all drift information.}
+\label[exercise]{ex:l24-path-kl}
+\exerciseprofile{3}{2}{3}{\exproof\quad\excalculation\quad\exconstruction\quad\exinterpretation}{%
+Compare path and endpoint relative entropy for a time-dependent deterministic
+drift.}
+Let $a:[0,S]\to\R^d$ be deterministic and square integrable. Let
+$\mathbf Q$ be the path law of standard $d$-dimensional Brownian motion $B$
+with $B_0=0$, and
+let $\mathbf P$ be the path law of
+\[
+ Y_u=\int_0^u a(r)\,dr+B_u,
+ \qquad 0\le u\le S.
+\]
+Assume the conditions of the path-relative-entropy formula from
+\cref{app:girsanov}.
+\begin{enumerate}[(a)]
+\item Show that
+\[
+ D(\mathbf P,\mathbf Q)=\frac12\int_0^S\|a(u)\|^2\,du.
+\]
+\item Let $m=\int_0^S a(u)\,du$. Find the endpoint laws under $\mathbf P$ and
+$\mathbf Q$, and show that their relative entropy is
+\[
+ D\bigl(\cN(m,SI_d),\cN(0,SI_d)\bigr)
+ =\frac{\|m\|^2}{2S}.
+\]
+\item Prove the endpoint data-processing inequality in this example directly
+from Cauchy--Schwarz. Characterize all drifts $a$ for which equality holds.
+\item Construct a nonzero piecewise-constant drift for which the two endpoint
+laws are identical. Compute its path relative entropy and explain which
+information is discarded by observing only the endpoint.
+\end{enumerate}
+\end{exercisechunk}

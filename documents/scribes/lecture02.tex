@@ -11,7 +11,7 @@
 \usepackage{microtype}
 
 % Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
-\newcommand{\lecturerevised}{2026-11-07 09:52 UTC+00:00}
+\newcommand{\lecturerevised}{2026-12-06 22:06 UTC-06:00}
 \usepackage{eso-pic}
 \AddToShipoutPictureBG{%
   \AtPageLowerLeft{%
@@ -657,10 +657,10 @@ the same $f$ and the same procedure, then the following convergence holds
 This is the operational meaning of risk as a long-run error rate.
 \end{remark}
 
-\section{Proof of Theorem~\ref{thm:arbitrary-labels}}
+\section{Proof of the arbitrary-label theorem}
 \label{sec:proof}
 
-We give the main argument here in a compact form. A line-by-line version is
+We prove \cref{thm:arbitrary-labels} here in a compact form. A line-by-line version is
 given in \cref{app:detailed-proof}. That appendix also explains why
 learning to supply the omitted steps is important. The elementary probability
 facts used in both versions are reviewed separately in
@@ -1594,10 +1594,11 @@ coexist with a large absolute risk. See \cref{ex:risk-versus-regret}.
 \appendix
 \renewcommand{\thesection}{\Alph{section}}
 
-\section{A detailed version of the proof of Theorem~\ref{thm:arbitrary-labels}}
+\section{A detailed proof of the arbitrary-label theorem}
 \label{app:detailed-proof}
 
-For a result of this caliber, no one would write a proof as detailed as the one
+This appendix expands the proof of \cref{thm:arbitrary-labels}. For a result
+of this caliber, no one would write a proof as detailed as the one
 shown below in a research paper or an advanced textbook. Instead, one would
 see a few short hints from which the proof can be constructed. The compact
 proof in \cref{sec:proof} has this form. The compact form is useful for remembering

@@ -12,7 +12,7 @@
 \usepackage{../exercises/course-exercises}
 
 % Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
-\newcommand{\lecturerevised}{2026-11-18 11:08 UTC-06:00}
+\newcommand{\lecturerevised}{2026-12-06 22:06 UTC-06:00}
 \usepackage{eso-pic}
 \AddToShipoutPictureBG{%
   \AtPageLowerLeft{%
@@ -573,7 +573,7 @@ $[0,1]$. The split points are the dyadic points at resolution $2^{-(L+1)}$.
 Induction gives $2^{L+1}$ pieces at the next depth.
 \end{proof}
 
-Equation~\eqref{eq:tent} uses three ReLU units. Applying the same three-unit
+\cref{eq:tent} uses three ReLU units. Applying the same three-unit
 module $L$ times therefore realizes $\tau^{\circ L}$ with depth $L$, width
 three, and $O(L)$ units. The next proposition gives the number of units needed
 by a single hidden layer to represent the same function.
@@ -586,16 +586,16 @@ Let
  \label{eq:shallow-relu}
 \end{equation}
 The function $f$ has at most $m+1$ affine pieces on the real line. Hence an
-exact representation of $\tau^{\circ L}$ in the form
-\eqref{eq:shallow-relu} requires $m\geq2^L-1$.
+exact representation of $\tau^{\circ L}$ of the form in
+\cref{eq:shallow-relu} requires $m\geq2^L-1$.
 \end{proposition}
 
 \begin{proof}
 If $w_r\neq0$, the $r$th ReLU term has one possible breakpoint,
 $-b_r/w_r$. A term with $w_r=0$ has no breakpoint. After ordering the at most
 $m$ distinct breakpoints, every summand and therefore their sum is affine on
-each of the at most $m+1$ intervening intervals. Proposition
-\ref{prop:tent-pieces} gives $2^L$ maximal affine pieces for
+each of the at most $m+1$ intervening intervals.
+\cref{prop:tent-pieces} gives $2^L$ maximal affine pieces for
 $\tau^{\circ L}$, so $m+1\geq2^L$ is necessary.
 \end{proof}
 
@@ -612,9 +612,9 @@ allows an affine skip $a_0+a_1x$ in the output.
 \end{theorem}
 
 \begin{proof}
-The three-unit representation in \cref{eq:tent} and the composition rule
-\eqref{eq:nn-class-composition} give the first membership. Every function in
-$\cF_{1\text{-NN}}(m)$ has the form \eqref{eq:shallow-relu} with $a_1=0$.
+The three-unit representation in \cref{eq:tent} and the composition rule in
+\cref{eq:nn-class-composition} give the first membership. Every function in
+$\cF_{1\text{-NN}}(m)$ has the form given in \cref{eq:shallow-relu} with $a_1=0$.
 \Cref{prop:shallow-pieces} shows that equality with $\tau^{\circ L}$ requires
 $m\geq2^L-1$, even when an affine skip is allowed.
 \end{proof}
@@ -734,8 +734,8 @@ The next proposition makes the role of the input encoding precise.
 \label{prop:tent-boolean-grid}
 Let $N=2^L$, $x_j=j/N$, and
 $y_j=\tau^{\circ L}(x_j)$ for $j=0,\ldots,N-1$. Then
-$y_j=j\bmod 2$. If a one-hidden-layer scalar ReLU network of the form
-\eqref{eq:shallow-relu} satisfies $f(x_j)=y_j$ at all $N$ points, then
+$y_j=j\bmod 2$. If a one-hidden-layer scalar ReLU network of the form given in
+\cref{eq:shallow-relu} satisfies $f(x_j)=y_j$ at all $N$ points, then
 $m\geq N/2-1$. In contrast, if $j$ is presented by its $L$-bit binary
 expansion $b_1\cdots b_L$, with $b_L$ the least significant bit, then the
 same table is computed by the coordinate projection $b\mapsto b_L$.
@@ -749,8 +749,8 @@ The identity
 \]
 gives the alternating values on the dyadic grid. For the lower bound, take
 second differences across consecutive grid points. The target sequence has
-$y_{j+1}-2y_j+y_{j-1}\neq0$ for every $j=1,\ldots,N-2$. The affine part of
-\eqref{eq:shallow-relu} has zero second difference, and the sampled values of
+$y_{j+1}-2y_j+y_{j-1}\neq0$ for every $j=1,\ldots,N-2$. The affine part of the
+network in \cref{eq:shallow-relu} has zero second difference, and the sampled values of
 one ReLU hinge have nonzero second differences at at most two adjacent
 indices. Consequently, $2m\geq N-2$, so at least $N/2-1$ hinges are
 necessary. The coordinate-projection claim follows from $j\bmod2=b_L$.
@@ -1194,7 +1194,7 @@ first doubling update is causal when
 The same inequality then holds for every iterate of $p$, so all later
 doubling rounds are causal as well.
 
-Condition~\eqref{eq:causal-map-order} is a restriction, not a relabeling that
+The condition in \cref{eq:causal-map-order} is a restriction, not a relabeling that
 works for every self-map. A family forest can be ordered with each mother
 before her children. A directed cycle of length greater than one
 cannot be ordered so that every edge points backward. In the special case
@@ -1292,7 +1292,7 @@ heads per block, and feed-forward width \(O(|Q|^2)\).
 \end{theorem}
 
 The construction encodes each token by its transition table. Positional
-attention selects the tables in \eqref{eq:automata-scan}; a fixed-depth
+attention selects the tables in \cref{eq:automata-scan}; a fixed-depth
 ReLU block computes their composition. More explicitly, if maps
 \(F,G:[M]\to[M]\) are represented by their tables, each output coordinate is
 \[

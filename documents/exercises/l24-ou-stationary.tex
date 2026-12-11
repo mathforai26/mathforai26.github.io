@@ -1,0 +1,40 @@
+\begin{exercisechunk}
+\item \textbf{A stationary density for the Ornstein--Uhlenbeck process.}
+\label[exercise]{ex:l24-ou-stationary}
+\exerciseprofile{2}{2}{2}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Use the Fokker--Planck equation to identify the equilibrium created by linear
+contraction and Brownian noise.}
+Fix $\lambda>0$ and consider the SDE on $\R^d$
+\[
+ dV_u=-\lambda V_u\,du+dB_u.
+\]
+Assume all densities and moments below are sufficiently regular.
+\begin{enumerate}[(a)]
+\item Write the Fokker--Planck equation for the density $q_u$.
+\item Rewrite its right-hand side as
+\[
+ -\langle\nabla,J_u\rangle,
+ \qquad
+ J_u(x)=-\lambda xq_u(x)-\frac12\nabla q_u(x).
+\]
+Find the probability density $q_\infty$ satisfying $J_\infty=0$, including
+its normalizing constant, and identify the corresponding Gaussian law.
+\item Let $m_u=\E[V_u]$ and
+$\Sigma_u=\operatorname{Cov}(V_u)$. Derive
+\[
+ m_u'=-\lambda m_u,
+ \qquad
+ \Sigma_u'=-2\lambda\Sigma_u+I_d.
+\]
+Solve these equations and show that the mean and covariance converge to those
+of $q_\infty$.
+\item Explain why neither the drift-only dynamics nor Brownian motion alone
+has this stationary law. Your explanation must identify the effect of each
+term on the covariance.
+\end{enumerate}
+\begin{hints}
+The equation $J_\infty=0$ is equivalent to
+$\nabla\log q_\infty(x)=-2\lambda x$. For the covariance calculation, first
+derive the second-moment equation and then subtract $m_um_u^\top$.
+\end{hints}
+\end{exercisechunk}

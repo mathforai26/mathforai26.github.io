@@ -1,0 +1,49 @@
+\begin{exercisechunk}
+\item \textbf{Work, span, and teacher forcing.}
+\label[exercise]{ex:l25-work-depth}
+\exerciseprofile{2}{2}{2}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Read work and span from the forward and reverse training graphs.}
+Count scalar additions and multiplications as unit work. Assume that an inner
+product of length $q$ is evaluated with work $\Theta(q)$ and depth
+$\Theta(\log q)$ by a balanced reduction. Coordinatewise maps have constant
+depth. Use $\mathsf W$ for work and $\mathsf D$ for span.
+\begin{enumerate}[(a)]
+\item Consider the recurrence
+\[
+ h_t=\phi(Ah_{t-1}+Bx_t),
+ \qquad t=1,\ldots,T,
+\]
+with dense $d\times d$ matrices and a scalar loss that depends on every
+$h_t$. Show that its forward graph has
+$\mathsf W=\Theta(Td^2)$ and $\mathsf D=\Omega(T)$. Reverse every graph edge
+and show that its backpropagation graph has the same work order and
+$\mathsf D=\Omega(T)$.
+\item For one self-attention layer, show that dense projections and a
+constant-width-ratio feed-forward network use $\Theta(Td^2)$ work, while all
+attention score products and weighted value sums use $\Theta(T^2d)$ work.
+Show that both the forward graph and its backward graph have
+\[
+ \mathsf W=\Theta(Td^2+T^2d),
+ \qquad
+ \mathsf D=O(\log T+\log d).
+\]
+\item Stack $L$ recurrent layers. The node $(\ell,t)$ depends on
+$(\ell,t-1)$ and $(\ell-1,t)$. Show that the graph has work
+$\Theta(LTd^2)$ and span between $\Omega(L+T)$ and
+$O((L+T)\log d)$. Compare this with the work
+$\Theta(L(Td^2+T^2d))$ and span
+$O(L(\log T+\log d))$ of $L$ transformer layers. State which variables are
+allowed to grow in these expressions.
+\item Compare teacher-forced training with autoregressive generation. Identify
+the graph edge that forces generation to perform $T$ decode steps in order,
+explain why the causal mask creates no corresponding within-layer edge during
+teacher-forced training, and state why the same positionwise parallelism is
+present in the reverse graph.
+\end{enumerate}
+\begin{hints}
+For part (b), all query rows can be processed concurrently. A rowwise softmax
+uses a parallel maximum and sum over at most $T$ scores. For part (c), a path
+through the recurrent grid can increase either $t$ or $\ell$ at each edge; it
+does not have to visit all $LT$ nodes.
+\end{hints}
+\end{exercisechunk}

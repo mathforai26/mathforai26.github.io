@@ -13,7 +13,7 @@
 \usepackage{../exercises/course-exercises}
 
 % Revision date: maintained by scripts/build_lecture_notes.py.
-\newcommand{\lecturerevised}{2026-11-18 11:06 UTC-06:00}
+\newcommand{\lecturerevised}{2026-12-06 21:58 UTC-06:00}
 \usepackage{eso-pic}
 \AddToShipoutPictureBG{%
   \AtPageLowerLeft{%
@@ -105,6 +105,10 @@ October 27, 2026
 \end{minipage}}
 \end{center}
 
+\noindent Weici Ruan prepared a scribe of the October 27 lecture.
+Csaba Szepesv\'ari prepared and expanded the present notes.
+
+\medskip
 Can a language model and a simple runtime execute arbitrary computations?
 \href{lecture14.pdf}{Lecture 14} gave a finite neural controller an external
 tape and a specially encoded program. Here we ask how generic execution and
@@ -116,13 +120,18 @@ operations supplied by the runtime; extra generation steps alone need not
 increase retained state.
 
 \noindent\textbf{Scope and reading guide.}
-\Crefrange{sec:interfaces}{sec:stack} follow the classroom sequence through
-analysis/synthesis and the limitation of one stack. Precise representation
-bounds and several formal statements extend that discussion. Later main
-sections develop saved references, read-only recursion, caching, and data
-construction. The constraint-combination example, queue construction, and
-quantitative transformer simulations are optional; the tree-summary result
-is deferred to \appendixref{app:trees}.
+The class covered the model--runtime distinction, the minimum autoregressive
+runtime and its counting limitation, external tape memory, the extension
+question for a solver reliable on short inputs, recursive decomposition with
+one stack, and the role of a double-ended queue. The precise statements and
+proofs in \crefrange{sec:interfaces}{sec:stack}, including the finite-context
+representation results and the formal extension setup, were developed for
+the notes. The chain-of-thought protocol, the scratchpad experiment, and
+\crefrange{sec:readonly}{sec:constructible} were not covered in class. The
+later sections develop saved input references, read-only recursion, caching,
+generalized chess, and constructed data. The constraint-combination example,
+queue construction, and quantitative transformer simulations are optional;
+the tree-summary result is deferred to \appendixref{app:trees}.
 The main development concerns exact computation under a stated local
 competence assumption. The prerequisites are functions, strings, induction,
 and Lecture~14's finite-controller account of Turing machines; complexity
@@ -148,7 +157,7 @@ next-token model has the form
 We call $p$ the \emph{next-token rule}. Before deterministic decoding, a
 probabilistic model gives a \emph{next-token kernel}
 $\pi(\cdot\mid h)$, a probability distribution on $\Sigma$ for each prefix
-$h$. The rule in \eqref{eq:token-model} selects one token from that
+$h$. The rule in \cref{eq:token-model} selects one token from that
 distribution using a fixed decoding and tie-breaking convention.
 The model returns a token; the runtime gives a control token its operational
 meaning. The minimum runtime below treats $\eos$ as the instruction to end
@@ -776,7 +785,8 @@ the premises, and can remove this obstruction.
 When the entire transcript remains accessible, the number of stored tokens
 grows. Fixed precision per token does not bound total stored state. A
 limitation then requires an argument about the actual attention and
-positional mechanisms, rather than \eqref{eq:window-states} alone.
+positional mechanisms, rather than the state recurrence in
+\cref{eq:window-states} alone.
 
 There are architecture-specific results in both directions. Under
 causal attention, fixed-precision arithmetic, no positional embeddings, and a prescribed
@@ -868,7 +878,7 @@ The two sides have the same termination behavior: the runtime returns the
 program's output if the program halts, and otherwise continues executing.
 Changing $P$ changes the system input, without changing either $f$ or $R$.
 
-The complete interpreter in \eqref{eq:fixed-interpreter} is $R^f$.
+The complete interpreter in \cref{eq:fixed-interpreter} is $R^f$.
 The model $f$ implements the universal machine's local transition rule;
 the runtime $R$ stores and updates the tape, head position, and control
 state. The analogy with a conventional interpreter concerns the division
@@ -919,8 +929,8 @@ are short:
  \{w\in D:|w|\leq n,\ |F(w)|\leq m\}\subseteq W.
  \label{eq:length-trusted}
 \end{equation}
-The constants $n,m$ are call-length budgets in this lecture. The
-description \eqref{eq:length-trusted} alone need not give an effective test
+The constants $n,m$ are call-length budgets in this lecture. The length
+condition in \cref{eq:length-trusted} alone need not give an effective test
 for membership in $W$, because $|F(w)|$ may be unknown. A runtime needs
 either a known trusted request set or an argument that its requests belong
 to that set.
@@ -937,8 +947,9 @@ Define its \emph{extension set} by
 \end{equation}
 \end{definition}
 
-For $x\in E_R(F,W)$, every model satisfying \eqref{eq:trusted} has the same
-successful execution under $R$: the runtime never inspects untrusted
+For $x\in E_R(F,W)$, every model satisfying the condition in
+\cref{eq:trusted} has the same successful execution under $R$: the runtime
+never inspects untrusted
 behavior. The central questions are whether $E_R(F,W)$ contains large
 instances, how its size and structure depend on the runtime, and how many
 calls and how much memory the extension uses.
@@ -1029,7 +1040,7 @@ The identity need not hold on every decomposable input. Define the
  \cC_F(A,S)=\{x\in D_{\mathrm{dec}}:
        F(x)=S(a,F(x_1),F(x_2))\}.
 \]
-Here $(x_1,x_2,a)=A(x)$ as in \eqref{eq:analysis}.
+Here $(x_1,x_2,a)=A(x)$ as in \cref{eq:analysis}.
 We call $(A,S)$ a \emph{sound decomposition of $F$ on $E$} when
 $E\subseteq\cC_F(A,S)$. Recursive correctness follows when the identity
 holds at every internal node reached, the direct leaf answers are correct,
@@ -1114,8 +1125,8 @@ request types. Suppressing the fixed tuple encodings, write
 \end{equation}
 Let $W_{\mathrm{loc}}$ be the finite trusted set of these encoded requests.
 The new competence assumption is $f(q)=F_{\mathrm{loc}}(q)$ for $q\in W_{\mathrm{loc}}$.
-The local competence assumption is stronger than knowing only
-\eqref{eq:trusted} for direct questions.
+The local competence assumption is stronger than the direct-answer condition
+in \cref{eq:trusted}.
 An equivalent formulation uses one target function on a domain containing
 all the tagged request types.
 
@@ -1198,8 +1209,8 @@ drawn frame is the accessible top of the stack.}
 Let a finite binary decomposition tree have $N$ nodes and height $h$,
 counting nodes on a longest root-to-leaf path. Assume every leaf call and
 every synthesis call arising on correct child answers belongs to
-$W_{\mathrm{loc}}$. Assume the synthesis identity
-\eqref{eq:synthesis-law} at every internal node. Then the recursive runtime
+$W_{\mathrm{loc}}$. Assume that the synthesis identity in
+\cref{eq:synthesis-law} holds at every internal node. Then the recursive runtime
 returns $F(x)$ using $N$ model calls. If instructions and answers use at most
 $b$ bits each, the one-way implementation uses $O(hb+h)$ stack bits, besides
 the bounded workspace of one model call.
@@ -1207,8 +1218,8 @@ the bounded workspace of one model call.
 \begin{proof}
 At a leaf, correctness follows from the local competence assumption.
 Inductively, both children return their specified answers. The synthesis
-request is therefore trusted and returns the parent's answer by
-\eqref{eq:synthesis-law}. Every node invokes the model once. At most $h$
+request is therefore trusted and returns the parent's answer by the identity
+in \cref{eq:synthesis-law}. Every node invokes the model once. At most $h$
 frames are active, each holding a bounded instruction, one child answer,
 and a finite execution phase.
 \end{proof}
@@ -1401,7 +1412,7 @@ reference does not copy its suffix. For example, a call can save $u$,
 recurse from $v$, then inspect $u$ again when the child returns. The child
 has its own reference slots, so advancing a child slot preserves the saved
 parent location. All calls to the model must satisfy the trusted-set
-condition in \eqref{eq:reference-request}.
+condition in \cref{eq:reference-request}.
 
 This interface keeps the model's observations bounded while permitting
 repeated access to a large request. We now specify the permissible values
@@ -1960,8 +1971,8 @@ is $O(S)$.
 Initialize the two stacks and current symbol from the input. The invariant
 is that the two stacks contain the portions of the tape on either side of
 the current head, in the orders just described. Writing changes only the
-current symbol; \eqref{eq:two-stack-right} and its leftward counterpart
-preserve the invariant after movement. The finite transition rule updates
+current symbol. The transition in \cref{eq:two-stack-right} and its leftward
+counterpart preserve the invariant after movement. The finite transition rule updates
 $q$. Each step uses a constant number of operations, and the represented
 tape segment contains only visited cells and the initial input.
 \end{proof}
@@ -2028,7 +2039,7 @@ The resulting system solves $F$ on $E$, and the executor can use time,
 memory, and output length far beyond one model call. The protocol may need
 many bounded calls to construct $P_x$; the entire original request $x$
 remains external data for the executor. Uniform correctness in
-\eqref{eq:program-extension} is a substantive competence assumption.
+\cref{eq:program-extension} is a substantive competence assumption.
 Correct direct answers on a finite set of short examples do not imply it.
 
 Moving synthesis into software can be useful for precisely this reason.
@@ -2179,7 +2190,7 @@ remains finite. The input supplies these alignments explicitly.
 Let $\cT_k$ be the set of finite expressions built from these leaves and
 operations, and let $\cA(t)\subseteq Z_k$ denote the relation of expression
 $t$. The semantics is defined recursively by
-\eqref{eq:relation-operations}. For example,
+\cref{eq:relation-operations}. For example,
 \begin{equation}
  \cA(\operatorname{AND}(t_1,t_2))=\cA(t_1)\cap\cA(t_2).
  \label{eq:target-relation}
@@ -2247,14 +2258,14 @@ the relation operations itself.
 \label{thm:relation-extension}
 Fix $k$, the finite description vocabulary, and $W_k$ as above. There is
 one depth-first runtime $R_{\mathrm{tree}}$ such that every model satisfying
-\eqref{eq:relation-competence} obeys
+the competence condition in \cref{eq:relation-competence} obeys
 \begin{equation}
  R_{\mathrm{tree}}^f(\enc(t))=F_k(\enc(t))\qquad(t\in\cT_k),
  \label{eq:relation-extension}
 \end{equation}
 and every request belongs to $W_k$. On a tree with $N$ nodes and height
-$h$, the runtime uses exactly $N$ model calls, requests of the bounded
-length in \eqref{eq:relation-call-size}, and
+$h$, the runtime uses exactly $N$ model calls, requests satisfying the length
+bound in \cref{eq:relation-call-size}, and
 $O(h(2^k+k\log(k+1)+1))$ stack bits. The input can be read once from a
 serialized stream; its storage is separate from the stack bound.
 \end{theorem}
@@ -2264,7 +2275,8 @@ correct. At an internal node, the inductively correct child tables are
 wrapped as table leaves. The constructed one-operation request belongs to
 $W_k$ by definition, and replacing children by tables preserves their
 relations. Consequently the model's answer equals the membership table of
-the original parent's relation. Induction gives \eqref{eq:relation-extension}.
+the original parent's relation. Induction proves the identity in
+\cref{eq:relation-extension}.
 There is one call at each node. A suspended frame contains an operation,
 a finite phase, and at most one completed child table. There are at most
 $h$ such frames.
@@ -2284,7 +2296,8 @@ The input organization is a real premise. For a collection of constraints
 without a supplied expression, finding a decomposition with small
 interfaces is an additional problem. A small interface also does not make
 an arbitrary local description easy to interpret; correctness of those
-local interpretations remains part of \eqref{eq:relation-competence}.
+local interpretations remains part of the competence condition in
+\cref{eq:relation-competence}.
 The theorem isolates how already available local capability can compose.
 
 \begin{example}[A complete evaluation with one shared variable]
@@ -2328,7 +2341,7 @@ the number $L+1$ of distinct variables is unbounded.
 
 The runtime receives an expression that splits the chain into adjacent
 segments. Model calls interpret each short requirement and combine
-returned relations using \eqref{eq:chain-combine}. After expressing each
+returned relations using \cref{eq:chain-combine}. After expressing each
 combination by a fixed number of the allowed operations, the runtime uses
 $O(L)$ calls with $k=3$ and tables of eight bits, including unused
 positions. A balanced decomposition has height $O(\log(L+1))$, so its
@@ -2360,8 +2373,8 @@ The full membership table attains this bound.
 If $A\ne A'$, choose $z$ in their symmetric difference and set $B=\{z\}$.
 Exactly one of $A\cap B$ and $A'\cap B$ is nonempty. Hence a correct
 summary must distinguish all $2^{2^k}$ possible relations. Since a
-$b$-bit summary has at most $2^b$ values,
-$2^b\geq2^{2^k}$, giving \eqref{eq:summary-lower}. A membership table
+$b$-bit summary has at most $2^b$ values. Therefore
+$2^b\geq2^{2^k}$, which proves the bound in \cref{eq:summary-lower}. A membership table
 records exactly one bit for each of the $2^k$ assignments.
 \end{proof}
 
@@ -2434,7 +2447,7 @@ There exist fixed 2-tag systems that simulate universal Turing computation.
 Thus a suitable finite local rule and one unbounded queue suffice for
 universality. The tag simulation is a classical existence result; it does
 not assert that an arbitrary model's trusted answers supply those rules.
-The advancing window in \eqref{eq:advancing-window} provides a related queue
+The advancing window in \cref{eq:advancing-window} provides a related queue
 interface, consuming one symbol per step. With exactly one symbol appended,
 the queue length stays fixed at the initial input length. Appending two
 symbols on some steps allows the queue to grow. In both interfaces, old
@@ -2553,7 +2566,7 @@ The exact-real recurrent result in \cref{thm:real-rnn} is the arbitrary-language
 consequence of \citet{siegelmann1994}, Theorem 3.1 and Corollary 6.3.
 The recurrent architecture uses saturated-linear activations and exact
 state. Its weights can encode a whole target-specific family of Boolean
-circuits. The string-output extension in Endnote~\ref{en:string-output}
+circuits. The string-output extension in \cref{en:string-output}
 is a consequence of that language-recognition result and recurrent control.
 
 \Citet{dooley2026}, Theorem 3.1, prove the $O(t^4)$ VC-dimension bound used
@@ -2647,7 +2660,7 @@ Universal tag systems are a classical alternative to direct tape simulation.
 simulation, improving earlier exponential overheads. The extended
 autoregressive system of \citet{schuurmans2024} uses a related queue-like
 Lag-system interface. Their Section 2 gives the advancing-window convention
-in \eqref{eq:advancing-window} and its extension to block outputs. With a
+in \cref{eq:advancing-window} and its extension to block outputs. With a
 two-symbol context, suitable rules emitting one symbol simulate deterministic
 linear bounded automata; allowing one or two output symbols suffices to simulate
 Turing machines. The extra output symbol permits growth of the live queue.
@@ -2959,7 +2972,8 @@ $w=a^p b^p c^p$. Any substring of length at most $p$ meets at most two of
 the three blocks. Thus $vxy$ in the lemma misses at least one symbol type.
 Deleting $v$ and $y$ removes at least one symbol and leaves the count of
 the missed type equal to $p$. At least one other count is smaller than
-$p$, so $uxz\notin L_3$, contradicting \eqref{eq:cfl-pumping} with $i=0$.
+$p$, so $uxz\notin L_3$, contradicting the pumping identity in
+\cref{eq:cfl-pumping} with $i=0$.
 \end{proof}
 
 \section{Which tree computations admit bounded summaries?}

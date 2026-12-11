@@ -1,0 +1,37 @@
+\begin{exercisechunk}
+\item \textbf{Conditioning a jointly Gaussian vector.}
+\label[exercise]{ex:l23-gaussian-conditioning}
+\exerciseprofile{2}{2}{2}{\exproof\quad\excalculation}{%
+Derive Gaussian conditional moments from an independent regression residual.}
+Let $A\in\mathbb R^a$ and $B\in\mathbb R^b$ be jointly Gaussian with means
+$m_A,m_B$ and covariance blocks
+\[
+ \Sigma_{AA}=\operatorname{Cov}(A),\qquad
+ \Sigma_{BB}=\operatorname{Cov}(B),\qquad
+ \Sigma_{AB}=\operatorname{Cov}(A,B).
+\]
+Assume that $\Sigma_{BB}$ is invertible, set
+$K=\Sigma_{AB}\Sigma_{BB}^{-1}$, and define
+\[
+ R=A-m_A-K(B-m_B).
+\]
+\begin{enumerate}[(a)]
+\item Prove that $(R,B)$ is jointly Gaussian, $\mathbb E[R]=0$, and
+$\operatorname{Cov}(R,B)=0$. Deduce that $R$ and $B$ are independent.
+
+\item Use the decomposition $A=m_A+K(B-m_B)+R$ to prove
+\begin{align*}
+ \mathbb E[A\mid B]
+ &=m_A+\Sigma_{AB}\Sigma_{BB}^{-1}(B-m_B),\\
+ \operatorname{Cov}(A\mid B)
+ &=\Sigma_{AA}-
+ \Sigma_{AB}\Sigma_{BB}^{-1}\Sigma_{BA}.
+\end{align*}
+\end{enumerate}
+\begin{hints}
+An affine image of a jointly Gaussian vector is jointly Gaussian, and
+uncorrelated jointly Gaussian vectors are independent. For the second formula,
+expand $\operatorname{Cov}(R)$ and use
+$K\Sigma_{BB}=\Sigma_{AB}$.
+\end{hints}
+\end{exercisechunk}

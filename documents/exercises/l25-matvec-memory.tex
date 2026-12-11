@@ -1,0 +1,99 @@
+\begin{exercisechunk}
+\item \textbf{Finite fast memory for matrix--vector multiplication.}
+\label[exercise]{ex:l25-matvec-memory}
+\exerciseprofile{2}{3}{3}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Derive the data movement of two matrix--vector schedules and relate reduction
+span to the storage required for live partial sums.}
+Let $A\in\R^{m\times d}$ and $x\in\R^d$, and suppose that $A$ and $x$
+initially reside in slow memory while $y=Ax$ must be returned to slow memory.
+Each scalar occupies $s$ bytes. Fast memory has capacity $M$ bytes, so it can
+hold
+\[
+ \mu:=\left\lfloor\frac{M}{s}\right\rfloor
+\]
+scalars. Assume $\mu\ge3$. Analyze only data transferred between slow and
+fast memory; internal fast-memory accesses do not count toward $\mathsf Q$.
+
+The schedules below accumulate the entries in each row from left to right.
+The accumulation graph has the same $m(2d-1)$ scalar arithmetic operations as
+the balanced-tree graph in \cref{ex:matvec-resource-bounds}, although its span
+is larger.
+\begin{enumerate}[(a)]
+\item Suppose $\mu\ge d+2$. Retain all of $x$ in fast memory, stream one row
+of $A$ at a time, and retain one output accumulator. Show that this schedule
+attains
+\[
+ \mathsf Q=s(md+d+m)=\mathsf Q_{\rm compulsory}.
+\]
+Explain why the inequality $M<s(md+d)$ does not by itself imply that any
+entry must be transferred more than once.
+
+\item Fix an integer $b$ with $1\le b\le m$ and $b+2\le\mu$. Number the rows
+of $A$ from $1$ to $m$. Put rows $1,\ldots,b$ in the first group, rows
+$b+1,\ldots,2b$ in the second group, and continue in the same way. There are
+$\lceil m/b\rceil$ groups, and the final group may contain fewer than $b$
+rows. Call each group a \emph{row block}. Process one row block at a time.
+While processing a block, retain one output accumulator for each row in the
+block, stream the components of $x$ one at a time, and use the current
+component in every row of the block. Derive
+\begin{equation}
+ \mathsf Q_{\rm row}(b)
+ =s\left(md+d\left\lceil\frac{m}{b}\right\rceil+m\right).
+ \label{eq:exercise-matvec-row-traffic}
+\end{equation}
+
+\item Fix an integer $c$ with $1\le c\le d$ and $c+2\le\mu$. Partition $x$
+into $q=\lceil d/c\rceil$ blocks. Retain one block of $x$ and process every
+row before loading the next block. Write each partial output after the first
+block; for every later block, read, update, and rewrite each partial output.
+Show that
+\begin{equation}
+ \mathsf Q_x(c)
+ =s\bigl(md+d+(2q-1)m\bigr).
+ \label{eq:exercise-matvec-x-traffic}
+\end{equation}
+
+\item For $b=\min\{m,\mu-2\}$ and $c=\min\{d,\mu-2\}$, compare
+$\mathsf Q_{\rm row}(b)$ and $\mathsf Q_x(c)$. If
+$d+2\le\mu<m+2$, show that the $x$-retaining schedule attains compulsory
+traffic. If $m+2\le\mu<d+2$, show that the row-block schedule attains
+compulsory traffic. When $\mu-2<\min\{m,d\}$, explain why the exact formulas,
+rather than the comparison between $m$ and $d$ alone, determine which of the
+two schedules transfers fewer bytes. Let $\mathsf Q^\star$ denote the minimum
+traffic over all valid schedules in this memory model. Use parts (b) and (c)
+to prove
+\[
+ \mathsf Q^\star
+ \le \min\{\mathsf Q_{\rm row}(b),\mathsf Q_x(c)\}.
+\]
+What lower bound on the traffic of every valid schedule would, together with
+this inequality, prove that the better of the two constructed schedules is
+globally optimal?
+
+\item The preceding parts use a left-to-right accumulation and analyze its
+data movement. Show that the arithmetic graph for all $m$ rows has
+\[
+ \mathsf W=m(2d-1),
+ \qquad
+ \mathsf D=d.
+\]
+Now fix an integer $k$ with $1\le k\le d$. For each row, partition its $d$
+products into $k$ nonempty groups, each containing at most
+$\lceil d/k\rceil$ products. Accumulate each group from left to right, and
+then combine the $k$ partial sums with a balanced binary reduction. Show that
+the arithmetic graph still has work $m(2d-1)$ and has span at most
+\[
+ \left\lceil\frac{d}{k}\right\rceil
+ +\left\lceil\log_2 k\right\rceil.
+\]
+If $b$ rows are active at once, show that their partial sums alone occupy
+$bk$ fast-memory scalars, instead of the $b$ accumulator scalars used in
+part~(b). State why attaining the smaller graph span also requires a schedule
+that supplies enough arithmetic units and operands concurrently.
+\end{enumerate}
+\begin{hints}
+For part (b), every entry of $A$ is read once, while all $d$ components of
+$x$ are read once per row block. For part (c), the first $x$ block causes one
+write of each partial output; each later block causes one read and one write.
+\end{hints}
+\end{exercisechunk}

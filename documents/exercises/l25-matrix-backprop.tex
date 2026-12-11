@@ -1,0 +1,58 @@
+\begin{exercisechunk}
+\item \textbf{Matrix derivatives and shared parameters.}
+\label[exercise]{ex:l25-matrix-backprop}
+\exerciseprofile{2}{2}{2}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Use the derivative as a linear map to derive the matrix products in a forward
+and backward pass.}
+Let
+\[
+ f_{\rm mm}:
+ \R^{m\times d}\times\R^{d\times r}\to\R^{m\times r},
+ \qquad
+ f_{\rm mm}(X,A)=XA.
+\]
+Let $\lambda_Y:\R^{m\times r}\to\R$ be a differentiable downstream loss map,
+let $Y=f_{\rm mm}(X,A)$ and $L=\lambda_Y(Y)$, and write
+$\overline Y=\nabla\lambda_Y(Y)$.
+\begin{enumerate}[(a)]
+\item Expand
+$f_{\rm mm}(X+\varepsilon\Delta X,A+\varepsilon\Delta A)$ and derive
+\[
+ Df_{\rm mm}(X,A)[\Delta X,\Delta A]
+ =\Delta XA+X\Delta A.
+\]
+State the domain and codomain of $Df_{\rm mm}(X,A)$, and identify the term
+that is absorbed into the derivative remainder.\par\smallskip
+\item Starting from
+\[
+ D(\lambda_Y\circ f_{\rm mm})(X,A)[\Delta X,\Delta A]
+ =\langle\overline Y,Df_{\rm mm}(X,A)[\Delta X,\Delta A]\rangle_F,
+\]
+derive
+\[
+ \overline X=\overline YA^\top,
+ \qquad
+ \overline A=X^\top\overline Y.
+\]
+\item Suppose the same $A$ is used in $Y_j=X_jA$ for $j\in[k]$, and the
+total loss depends on all $Y_j$. Show that
+\[
+ \overline A=\sum_{j=1}^kX_j^\top\overline Y_j.
+\]
+Interpret the sum using the graph rule: identify the forward edges that share
+$A$ and the backward contributions that meet at $\overline A$.
+Let $\widetilde X$ and $\widetilde{\overline Y}$ be formed by stacking the
+$X_j$ and $\overline Y_j$ by rows. Show that the same gradient is
+\[
+ \overline A=\widetilde X^\top\widetilde{\overline Y}.
+\]
+\item State which matrices from the forward pass must be available to compute
+$\overline X$ and $\overline A$. Explain why the formulas can be evaluated
+without constructing the coordinate Jacobian of $f_{\rm mm}$.
+\end{enumerate}
+\begin{hints}
+For part (b), use
+$\langle A,BC\rangle_F=\langle AC^\top,B\rangle_F$ and
+$\langle A,BC\rangle_F=\langle B^\top A,C\rangle_F$ with compatible shapes.
+\end{hints}
+\end{exercisechunk}

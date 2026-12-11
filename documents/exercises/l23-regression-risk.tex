@@ -1,0 +1,46 @@
+\begin{exercisechunk}
+\item \textbf{Vector regression and denoising excess risk.}
+\label[exercise]{ex:l23-regression-risk}
+\exerciseprofile{2}{2}{2}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Derive the vector squared-loss decomposition and its exact score-estimation
+consequence.}
+Let $A$ be a random element, let $V\in\mathbb R^m$ be square-integrable, and
+let $r^*(A)=\mathbb E[V\mid A]$. For every measurable predictor $r$ with
+$\mathbb E\|r(A)\|^2<\infty$, define
+\[
+ L(r)=\mathbb E\bigl[\|r(A)-V\|^2\bigr].
+\]
+\begin{enumerate}[(a)]
+\item Prove the vector squared-loss identity
+\[
+ L(r)-L(r^*)
+ =\mathbb E\bigl[\|r(A)-r^*(A)\|^2\bigr].
+\]
+Conclude that $r^*$ minimizes $L$ and state when the minimizer is unique up to
+almost-sure equality.
+
+\item Apply part~(a) with $A=(X_U,U)$ and $V=-Z/\sqrt U$ in the setup of
+\cref{eq:score-risk}. Use Tweedie's identity to derive
+\[
+ L_{\delta,T}(s)-L_{\delta,T}(s^\star)
+ =\frac1{T-\delta}\int_\delta^T
+ \mathbb E\!\left[
+ \|s(X_t,t)-\nabla\log p_t(X_t)\|^2
+ \right]dt.
+\]
+
+\item Under the parameterization
+$s(x,t)=-\varepsilon_\theta(x,t)/\sqrt t$, prove
+\[
+ \left\|s(X_t,t)+\frac Z{\sqrt t}\right\|^2
+ =\frac1t\|\varepsilon_\theta(X_t,t)-Z\|^2.
+\]
+Explain why the weighted and unweighted objectives have the same pointwise
+population minimizer at each $t>0$ while assigning different importance to
+errors at different noise levels.
+\end{enumerate}
+\begin{hints}
+For part~(a), expand
+$r(A)-V=(r(A)-r^*(A))+(r^*(A)-V)$ and condition the cross term on $A$.
+\end{hints}
+\end{exercisechunk}

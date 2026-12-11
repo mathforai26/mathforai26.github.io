@@ -10,7 +10,7 @@
 \usepackage{needspace}
 
 % Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
-\newcommand{\lecturerevised}{2026-11-07 09:48 UTC+00:00}
+\newcommand{\lecturerevised}{2026-12-06 21:55 UTC-06:00}
 \usepackage{eso-pic}
 \AddToShipoutPictureBG{%
   \AtPageLowerLeft{%
@@ -159,7 +159,7 @@ inequality itself; the proof does not otherwise use the numerical value of
 $\beta$.
 Moreover, the argument gives only a sufficient restriction on the stepsize.
 A larger step may still satisfy the same decrease inequality at the current
-parameter. Section~\ref{sec:backtracking} uses the distinction between the
+parameter. \cref{sec:backtracking} uses the distinction between the
 decrease inequality and the numerical value of $\beta$ to construct a
 stepsize rule: propose a step, test the required decrease, and shorten the
 step only when the test fails. Choosing a safe step addresses uncertainty
@@ -314,7 +314,7 @@ $t$ rejects at least one trial, then its last rejected value is
 $M_t/\rho<\beta$, so $M_t<\rho\beta$. The bound follows in both cases.
 \end{proof}
 
-Proposition~\ref{prop:backtracking-termination} also bounds the extra
+\cref{prop:backtracking-termination} also bounds the extra
 objective evaluations used by the search. Across all iterations, the number
 of rejected trial points is
 at most
@@ -334,8 +334,8 @@ points, in addition to the $T$ gradient evaluations.
 
 \subsection{The deterministic price is a constant}
 
-Proposition~\ref{prop:backtracking-termination} and
-\cref{eq:backtracking-rejections} bound the extra objective evaluations used
+\cref{prop:backtracking-termination,eq:backtracking-rejections} bound the extra
+objective evaluations used
 to choose the steps. The next theorem bounds the number of gradient
 iterations: under the PL inequality, the gradient-iteration bound needed to
 reach a prescribed objective gap is at most a factor $\rho$ larger than the
@@ -803,7 +803,7 @@ The coupled update is equivalent to the two-step recursion
  \label{eq:accelerated-gradient-step}
 \end{align}
 This two-step recursion is the usual form of Nesterov's accelerated gradient
-method. Exercise~\ref{ex:l12-nesterov-equivalence} asks you to verify the
+method. \cref{ex:l12-nesterov-equivalence} asks you to verify the
 equivalence and complete the proof of the accelerated rate.
 
 The point $y_t$ extrapolates the displacement
@@ -890,7 +890,7 @@ quadratics. The quadratic guarantee is not uniform over all smooth, strongly
 convex objectives: the same parameters can fail to converge on a
 nonquadratic objective. By contrast,
 \cref{thm:accelerated-strongly-convex} gives Nesterov's guarantee over the
-entire smooth, strongly convex class. Section~\ref{sec:chebyshev} shows that
+entire smooth, strongly convex class. \cref{sec:chebyshev} shows that
 Chebyshev semi-iteration has the heavy-ball form with coefficients that vary
 with $t$ and converge to $\eta_{\rm HB}$ and $\gamma_{\rm HB}$.
 
@@ -965,7 +965,7 @@ and $\mu$. If certified bounds $B\ge\beta$ and $0<m\le\mu$ are available,
 one may use $B$ and $m$ in their place; the resulting guarantee depends on
 $B/m$. We now separate the two kinds of missing information.
 
-First suppose that $\mu$ is known and $\beta$ is unknown. Section~\ref{sec:backtracking}
+First suppose that $\mu$ is known and $\beta$ is unknown. \cref{sec:backtracking}
 searched for a curvature estimate by testing the smooth quadratic upper bound
 at a proposed gradient step. The same test can be applied at the extrapolated
 point $y_t$. A trial curvature estimate $M>0$ defines
@@ -2367,7 +2367,7 @@ that the fixed-coefficient method is not the finite-degree minimax method.
 \end{proof}
 
 The square root of $\kappa$ comes from uniform polynomial approximation over
-the spectral interval. Proposition~\ref{prop:chebyshev-implementation} shows
+the spectral interval. \cref{prop:chebyshev-implementation} shows
 that the minimax polynomial is also an algorithm: its three-term recurrence
 becomes the time-varying heavy-ball update
 \cref{eq:chebyshev-heavy-ball-form}. The implementation does not compute an
@@ -2440,7 +2440,7 @@ At $\lambda=\mu$, one has $x=1$, $T_t(1)=1$, and $U_{t-1}(1)=t$.
 The upper bound is therefore attained.
 \end{proof}
 
-Equations~\eqref{eq:chebyshev-rate} and \eqref{eq:nag-residual-bound} both
+\cref{eq:chebyshev-rate,eq:nag-residual-bound} both
 give $\sqrt\kappa$ iteration dependence, but they are different finite-time
 statements. Chebyshev semi-iteration generates the minimax polynomial
 \cref{eq:chebyshev-polynomial}; Nesterov acceleration generates

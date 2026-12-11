@@ -1,0 +1,18 @@
+\begin{exercisechunk}
+\item \textbf{Identification by the score.}\suppmark
+\label[exercise]{ex:l23-score-identification}
+\exerciseprofile{1}{1}{1}{\exproof}{%
+Show how connectedness and normalization turn a score field into one density.}
+Let $p$ and $q$ be positive continuously differentiable densities on
+$\mathbb R^d$. Assume that
+\[
+ \nabla\log p(x)=\nabla\log q(x)
+ \qquad\text{for every }x\in\mathbb R^d.
+\]
+Prove that $p=q$.
+\begin{hints}
+Set $h=\log p-\log q$. For arbitrary $x,y\in\mathbb R^d$, differentiate
+$h(x+t(y-x))$ with respect to $t\in[0,1]$. Then use the fact that both
+densities integrate to one.
+\end{hints}
+\end{exercisechunk}

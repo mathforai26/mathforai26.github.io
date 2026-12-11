@@ -1,0 +1,1906 @@
+\documentclass[11pt,twoside]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[inline,shortlabels]{enumitem}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning}
+\usepackage{xcolor}
+\usepackage{array,booktabs,needspace}
+\usepackage{../misc_files/course-definition-boxes}
+\usepackage{microtype}
+
+% Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
+\newcommand{\lecturerevised}{2026-12-02 21:43 UTC-06:00}
+\usepackage{eso-pic}
+\AddToShipoutPictureBG{%
+  \AtPageLowerLeft{%
+    \put(\LenToUnit{0.5\paperwidth},\LenToUnit{0.5in}){%
+      \makebox(0,0){\normalfont\footnotesize\color{black!60}Last revised: \lecturerevised}%
+    }%
+  }%
+}
+
+\usepackage[square,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,
+  urlcolor=blue!60!black,citecolor=blue!60!black]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+\crefname{exercise}{Exercise}{Exercises}
+\Crefname{exercise}{Exercise}{Exercises}
+\usepackage{../exercises/course-exercises}
+
+\usepackage{enotez}
+\DeclareInstance{enotez-list}{lecture}{list}{format=\normalsize,number={#1.}}
+\setenotez{list-name=Endnotes,list-style=lecture,backref=true}
+\crefname{endnote}{Endnote}{Endnotes}
+\Crefname{endnote}{Endnote}{Endnotes}
+
+\definecolor{courseblue}{HTML}{17365D}
+\definecolor{diagramaccent}{HTML}{087FB5}
+\definecolor{diagramshell}{HTML}{F1F3F5}
+\definecolor{diagramgpt}{HTML}{BFD8E8}
+\definecolor{diagraminset}{HTML}{F7F9FA}
+\newcommand{\E}{\mathbb E}
+\newcommand{\I}{\mathbb I}
+\renewcommand{\P}{\mathbb P}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Law}{\mathcal L}
+\newcommand{\KL}{D}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\W}{\mathsf W}
+\newcommand{\suppmark}{\texorpdfstring{\textsuperscript{*}}{*}}
+\makeatletter
+\@for\@letter:=A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z\do{%
+  \expandafter\edef\csname c\@letter\endcsname{\noexpand\mathcal{\@letter}}}
+\makeatother
+\newcommand{\lecturenumber}{23}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\SNR}{SNR}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\renewcommand{\thepage}{\lecturenumber--\arabic{page}}
+\renewcommand{\thesection}{\lecturenumber.\arabic{section}}
+\renewcommand{\theequation}{\lecturenumber.\arabic{equation}}
+
+\pagestyle{myheadings}
+\markboth{Lecture \lecturenumber: Denoising and score estimation}
+{Lecture \lecturenumber: Denoising and score estimation}
+\hypersetup{pdftitle={Lecture 23: Denoising and score estimation},
+  pdfauthor={Csaba Szepesvari}}
+
+\begin{document}
+\raggedbottom
+
+\begin{center}
+\fcolorbox{courseblue}{white}{%
+\begin{minipage}{0.92\textwidth}
+\vspace{1mm}
+\textbf{CMPUT 654: Mathematical Foundations of Modern AI Systems}
+\hfill Fall 2026
+
+\vspace{3mm}
+\begin{center}
+{\Large\bfseries Lecture \lecturenumber: Denoising and score estimation}
+
+\vspace{1mm}
+November 26, 2026
+\end{center}
+
+\vspace{2mm}
+\textit{Lecturer: Csaba Szepesv\'ari}
+\hfill
+\textit{Notes prepared by: Csaba Szepesv\'ari}
+\vspace{1mm}
+\end{minipage}}
+\end{center}
+
+Diffusion provides an alternative to autoregressive generation. Its training
+objective is an ordinary supervised regression loss, but its output is a
+sampler for a high-dimensional distribution. The mathematical identities in
+this lecture determine both the regression target and the form of the
+sampling algorithm. Diffusion is therefore a clear case in which mathematics
+supplied an algorithmic construction rather than only a post hoc analysis.
+The construction and its extensions remain central to many high-performing
+image, video, audio, and other structured generators, although current flow
+models and finite samplers need additional mathematics. Lecture 23 develops
+the noising process, the learned one-step reversal, and the denoising--score
+identity. Lecture 24 proves that the resulting reverse process generates the
+desired distribution.
+
+\noindent\textbf{Reading guide.}
+The main text follows the order developed in class. The prerequisites are
+conditional expectation, covariance, Gaussian densities, and squared-loss
+regression. Material not reached in class is marked with $\suppmark$ and may
+be skipped on a first reading. The starred example and sections extend the
+class discussion to a multimodal calculation, the interpretation of
+distributional guarantees, image architectures, and conditional generation.
+The appendices give practical schedule examples, the timestep-sampling
+calculation, and the full Tweedie calculation. Lecture 24 supplies the missing
+reverse-time proofs.
+
+\section{From data samples to a forward noising process}
+\label{sec:algorithm}
+
+Let $\cM_1(\R^d)$ denote the set of probability laws on $\R^d$. An unknown
+data law $P_0\in\cM_1(\R^d)$ supplies an i.i.d. training sample
+\begin{equation}
+ S_n=(X^{(1)},\ldots,X^{(n)}),
+ \qquad X^{(1)},\ldots,X^{(n)}\stackrel{\mathrm{iid}}{\sim}P_0.
+ \label{eq:generative-sample}
+\end{equation}
+The learning problem is to use $S_n$ to construct a sampler whose output law
+is close to $P_0$. In an idealized seed-based formulation, the learner returns
+a map
+\begin{equation}
+ f_{S_n}:\R^d\longrightarrow\R^d
+ \quad\text{such that}\quad
+ \Law(f_{S_n}(Z))\approx P_0,
+ \qquad Z\sim\cN(0,I_d).
+ \label{eq:generative-goal}
+\end{equation}
+A diffusion sampler uses several fresh Gaussian vectors. They can be viewed
+collectively as the random seed supplied to the learned sampling procedure;
+\cref{eq:generative-goal} records the statistical goal rather than the
+sampler's internal implementation.
+
+Many generative tasks are conditional. If the training examples are pairs
+$(C,X_0)$, the general goal is to learn a probability kernel that maps an
+input $c$---for example, a text prompt or class label---to an approximation
+of $\Law(X_0\mid C=c)$. The unconditional problem has no input $C$ and asks
+only for $P_0=\Law(X_0)$. We study the unconditional problem because it
+contains the noising and reversal mechanism; \cref{sec:conditioning} explains
+how the condition enters the network.
+Lecture 24 briefly describes diffusion for text and the use of conditional
+diffusion samplers as policies in reinforcement learning.
+
+To describe the population construction, take one generic data vector
+$X_0\sim P_0$. Diffusion models pursue the goal in three stages. A forward process first
+transforms a data vector into a sequence with progressively less
+data-dependent structure and an approximately Gaussian terminal law. A
+supervised objective then trains a network to recognize the Gaussian noise at
+each level. Generation starts from Gaussian noise and applies learned reverse
+updates from the highest noise level back to the data level. Going directly
+from $\cN(0,I_d)$ to $P_0$ may require a complicated transformation; a long
+sequence of small reversals replaces that problem by local denoising problems.
+
+\subsection{Designing a variance-preserving noising step}
+
+The first candidate is to add independent Gaussian noise at every step. Let
+$\eta_1,\ldots,\eta_K>0$, let
+$\widetilde Z_1,\ldots,\widetilde Z_K$ be independent standard Gaussian
+vectors independent of $X_0\sim P_0$, and define
+\begin{equation}
+ \widetilde X_j=\widetilde X_{j-1}+\sqrt{\eta_j}\,\widetilde Z_j,
+ \qquad \widetilde X_0=X_0.
+ \label{eq:unscaled-noising}
+\end{equation}
+Gaussian sums remain Gaussian, so for a standard Gaussian
+$\widetilde Z^{(j)}$ independent of $X_0$,
+\begin{equation}
+ \widetilde X_j
+ =X_0+\sqrt{\sum_{i=1}^j\eta_i}\,\widetilde Z^{(j)}.
+ \label{eq:unscaled-marginal}
+\end{equation}
+As the accumulated variance dominates the signal, the law becomes close to a
+broad Gaussian law. The covariance matrix records variance in every
+direction: $v^\top\Cov(X)v$ is the variance of $v^\top X$. Independence makes
+the covariances in \cref{eq:unscaled-noising} add, and hence
+\begin{equation}
+ \Cov(\widetilde X_j)
+ =\Cov(X_0)+\left(\sum_{i=1}^j\eta_i\right)I_d.
+ \label{eq:unscaled-covariance}
+\end{equation}
+If the increments are bounded away from zero, the covariance grows without
+bound. The variance-preserving construction adds noise while scaling down the
+existing signal.
+
+We want one noising step to preserve identity covariance: if
+$\Cov(X_{j-1})=I_d$, then we also want $\Cov(X_j)=I_d$. Choose a coefficient
+$\beta_j\in(0,1)$ for the variance of the fresh noise and a coefficient
+$\alpha_j>0$ for the fraction of the preceding covariance retained after
+rescaling. Let $Z_j\sim\cN(0,I_d)$ be independent of $X_{j-1}$, and define
+\begin{equation}
+ X_j=\sqrt{\alpha_j}X_{j-1}+\sqrt{\beta_j}Z_j.
+ \label{eq:vp-chain}
+\end{equation}
+Independence and the covariance scaling rule give
+\begin{equation}
+ \Cov(X_j)
+ =\alpha_j\Cov(X_{j-1})+\beta_j I_d
+ =(\alpha_j+\beta_j)I_d.
+ \label{eq:vp-covariance-calculation}
+\end{equation}
+Identity covariance is therefore preserved precisely when
+$\alpha_j+\beta_j=1$. We consequently set
+$\alpha_j=1-\beta_j$. To form a $K$-step \emph{forward noising chain}, choose
+$\beta_1,\ldots,\beta_K\in(0,1)$, take $Z_1,\ldots,Z_K$ to be independent
+standard Gaussian vectors independent of $X_0\sim P_0$, and apply
+\cref{eq:vp-chain} for $j=1,\ldots,K$. The sequence
+$(\beta_j)_{j=1}^K$ is the \emph{noise schedule}.
+
+\subsection{The marginal law and the schedule}
+\label{sec:schedules}
+
+The forward chain can be collapsed into one scaled copy of $X_0$ and one
+normalized Gaussian perturbation. The marginal representation makes both the terminal
+Gaussian law and the schedule choice visible.
+
+\begin{proposition}[Marginal law of the variance-preserving chain]
+\label{prop:vp-marginal}
+Set
+\[
+ \overline\alpha_0=1,
+ \qquad \overline\beta_0=0,
+ \qquad
+ \overline\alpha_j=\prod_{i=1}^j\alpha_i,
+ \qquad
+ \overline\beta_j=1-\overline\alpha_j,
+ \qquad j=1,\ldots,K.
+\]
+For every $j\in\{1,\ldots,K\}$, there is a random vector
+$Z^{(j)}\sim\cN(0,I_d)$ independent of $X_0$ such that
+\begin{equation}
+ X_j=\sqrt{\overline\alpha_j}X_0
+ +\sqrt{\overline\beta_j}Z^{(j)}.
+ \label{eq:vp-marginal-representation}
+\end{equation}
+Equivalently,
+\begin{equation}
+ \Law(X_j\mid X_0)
+ =\cN\left(\sqrt{\overline\alpha_j}X_0,
+            \overline\beta_jI_d\right).
+ \label{eq:vp-marginal}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+The claim is immediate at $j=1$. Suppose
+$X_{j-1}=\sqrt{\overline\alpha_{j-1}}X_0+N_{j-1}$, where, conditional on
+$X_0$, the random vector $N_{j-1}$ is Gaussian with covariance
+$\overline\beta_{j-1}I_d$. Substitution into \cref{eq:vp-chain} gives signal
+coefficient
+$\sqrt{\alpha_j\overline\alpha_{j-1}}=
+\sqrt{\overline\alpha_j}$. Independence of $N_{j-1}$ and $Z_j$ gives
+conditional noise variance
+\[
+ \alpha_j\overline\beta_{j-1}+\beta_j
+ =1-\alpha_j\overline\alpha_{j-1}
+ =\overline\beta_j.
+\]
+Induction proves the proposition.
+\end{proof}
+
+The coefficient $\overline\alpha_j$ is the squared coefficient on the
+original data vector, while $\overline\beta_j$ is the accumulated conditional
+noise variance. Even when $\Cov(X_0)\ne I_d$, the representation in
+\cref{eq:vp-marginal-representation} shows that $X_K$ approaches a standard
+Gaussian random vector as $\overline\alpha_K$ approaches zero.
+
+The forward noise schedule places the finite family of noisy laws along the
+path from $P_0$ to the terminal law. A small $\beta_j$ keeps consecutive laws
+close and makes the corresponding reverse inference problem local. With a
+fixed number of levels, using smaller steps in one part of the path requires
+larger changes elsewhere. Low-noise marginals can retain complicated
+non-Gaussian structure, but the useful allocation also depends on denoiser
+error and on the reverse solver. \Cref{sec:schedule-choice} describes
+several standard placements.
+
+The term \emph{noise schedule} in this lecture refers only to the forward
+coefficients $(\beta_j)_{j=1}^K$. The distribution used to sample training
+levels, the weights in the training loss, and the grid used by a reverse
+solver are separate choices. The parameterization result in
+\cref{prop:noise-score-weighting} will show how the forward schedule still
+affects the relative weight assigned to score errors.
+
+\section{A learnable one-step reversal}
+\label{sec:sampling-algorithm}
+
+Suppose a random variable $Y_j$ has a law close to that of $X_j$. The reverse
+step should use $Y_j$ to produce $Y_{j-1}$ with a law close to that of
+$X_{j-1}$. The conditional mean is a natural first target: with no fresh noise,
+$X_j=X_{j-1}$ and the mean returns $X_j$ exactly; for a small noising step, the
+mean gives a local correction. The next proposition identifies the correction
+that must be learned.
+
+\begin{proposition}[The reverse conditional mean]
+\label{prop:vp-reverse-posterior}
+For $j\in\{1,\ldots,K\}$, choose the measurable version
+\begin{equation}
+ \varepsilon^\star(x,j)=\E[Z^{(j)}\mid X_j=x].
+ \label{eq:population-noise-predictor}
+\end{equation}
+Then
+\begin{equation}
+ \E[X_{j-1}\mid X_j=x]
+ =\frac1{\sqrt{\alpha_j}}
+ \left(x-\frac{\beta_j}{\sqrt{\overline\beta_j}}
+ \varepsilon^\star(x,j)\right).
+ \label{eq:reverse-conditional-mean}
+\end{equation}
+\end{proposition}
+
+The proof is deferred until \cref{sec:reverse-mean-proof}. To state the
+algorithm first, define the deterministic conversion
+\begin{equation}
+ \mu(x,u,j)=\frac1{\sqrt{\alpha_j}}
+ \left(x-\frac{\beta_j}{\sqrt{\overline\beta_j}}u\right).
+ \label{eq:ddpm-mean}
+\end{equation}
+Thus the exact reverse mean is
+$\mu(x,\varepsilon^\star(x,j),j)$. A learned model replaces
+$\varepsilon^\star$ by a time-conditioned noise predictor
+\begin{equation}
+ \varepsilon_\theta:\R^d\times\{1,\ldots,K\}\longrightarrow\R^d.
+ \label{eq:noise-predictor-domain}
+\end{equation}
+Its first input is a noisy vector, its second input is the noise level, and its
+output predicts the normalized accumulated noise in $\R^d$.
+
+\subsection{Training the noise predictor}
+\label{sec:training-algorithm}
+
+For a fixed level $j$, \cref{prop:vp-marginal} lets training generate the
+required noisy input directly:
+\begin{equation}
+ X_j=\sqrt{\overline\alpha_j}X_0
+ +\sqrt{\overline\beta_j}Z,
+ \qquad Z\sim\cN(0,I_d),
+ \label{eq:direct-noising}
+\end{equation}
+where $Z$ is independent of $X_0$. The vector $Z$ has the same joint role with
+the direct draw as $Z^{(j)}$ has in the gradual chain. The squared loss for
+this training example is
+\begin{equation}
+ \ell(\theta,(X_0,j,Z))
+ =\|Z-\varepsilon_\theta(X_j,j)\|^2.
+ \label{eq:noise-prediction-loss}
+\end{equation}
+For any measurable noise predictor
+$\varepsilon:\R^d\times\{1,\ldots,K\}\to\R^d$, define the corresponding
+population risk by
+\begin{equation}
+ L_{\rm noise}(\varepsilon)=\frac1K\sum_{j=1}^K
+ \E\left[\left\|Z-
+ \varepsilon\left(
+ \sqrt{\overline\alpha_j}X_0+
+ \sqrt{\overline\beta_j}Z,j\right)
+ \right\|^2\right].
+ \label{eq:noise-population-risk}
+\end{equation}
+Training within the parameterized network class minimizes
+$L_{\rm noise}(\varepsilon_\theta)$.
+Squared loss elicits a conditional mean, so its unrestricted population
+minimizer at level $j$ is exactly $\varepsilon^\star(\cdot,j)$. The network shares
+parameters across all levels; an implementation supplies $j$ through a fixed
+or learned noise-level embedding. The Brier-loss identity in
+\href{lecture03.pdf}{Lecture~3} is the special case in which the target is a
+one-hot vector, and \href{lecture09.pdf}{Lecture~9} gives the scalar
+squared-loss regression identity. \Cref{ex:l23-regression-risk} asks you to
+derive the vector form used here. \Cref{sec:training-details} explains
+why training usually samples one level per clean example.
+
+\subsection{Generation by successive reverse updates}
+
+After training, generation starts from $Y_K\sim\cN(0,I_d)$. For
+$j=K,K-1,\ldots,1$, draw a fresh standard Gaussian vector $W_j$ and update
+\begin{equation}
+ Y_{j-1}
+ =\mu\bigl(Y_j,\varepsilon_\theta(Y_j,j),j\bigr)
+ +\widetilde\sigma_jW_j.
+ \label{eq:ddpm-sampler}
+\end{equation}
+The random vectors $W_1,\ldots,W_K$ are independent of $Y_K$ and of one
+another. The reverse conditional mean determines the first term. The choice
+of $\widetilde\sigma_j$ requires the reverse conditional covariance and will
+be derived in \cref{sec:reverse-covariance}; the usual endpoint convention is
+$\widetilde\sigma_1=0$. The output is $Y_0$.
+
+\section{Noise prediction reveals the score}
+\label{sec:tweedie}
+
+The population predictor $\varepsilon^\star$ may initially appear as difficult as
+the original generative problem. Gaussian denoising gives it a precise
+interpretation: it is a known multiple of the spatial score of the noisy
+marginal. For a positive differentiable density $p$ on $\R^d$, its
+\emph{spatial score} is the vector field $\nabla_x\log p(x)$. The derivative is
+with respect to the data coordinate, not a model parameter.
+
+\begin{theorem}[Tweedie's noise identity]
+\label{thm:tweedie}
+Let $X_0$ have an arbitrary law on $\R^d$, let
+$Z\sim\cN(0,I_d)$ be independent of $X_0$, and set
+\begin{equation}
+ X_t=X_0+\sqrt t\,Z,
+ \qquad t>0.
+ \label{eq:additive-corruption}
+\end{equation}
+Let $p_t$ be the positive smooth density of $X_t$. Then
+\begin{equation}
+ \E[Z\mid X_t=x]
+ =-\sqrt t\,\nabla\log p_t(x),
+ \qquad x\in\R^d.
+ \label{eq:noise-score}
+\end{equation}
+\end{theorem}
+
+The calculation behind the theorem is short. If
+\begin{equation}
+ \varphi_t(u)=(2\pi t)^{-d/2}
+ \exp\left(-\frac{\|u\|^2}{2t}\right),
+ \label{eq:gaussian-density-t}
+\end{equation}
+then Gaussian convolution and differentiation under the expectation give
+\begin{equation}
+ p_t(x)=\E[\varphi_t(x-X_0)],
+ \qquad
+ \nabla p_t(x)
+ =\E\left[-\frac{x-X_0}{t}\varphi_t(x-X_0)\right].
+ \label{eq:tweedie-calculation}
+\end{equation}
+Given $X_0=u$, the conditional density of $X_t$ at $x$ is
+$\varphi_t(x-u)$. Bayes' formula therefore gives
+\[
+ \E[Z\mid X_t=x]
+ =\frac{\E\left[(x-X_0)\varphi_t(x-X_0)/\sqrt t\right]}
+ {p_t(x)}.
+\]
+Comparing this expression with \cref{eq:tweedie-calculation} proves
+\cref{eq:noise-score}. \Cref{sec:tweedie-proof} records the general
+Bayes calculation and the posterior-mean form of Tweedie's identity.
+
+The same calculation applies to a scaled corruption
+$X=aX_0+\sigma Z$. If $p$ is the density of $X$, then
+\begin{equation}
+ \E[Z\mid X=x]=-\sigma\nabla\log p(x).
+ \label{eq:general-noise-score}
+\end{equation}
+Applying \cref{eq:general-noise-score} to
+\cref{eq:vp-marginal-representation} gives
+\begin{equation}
+ \varepsilon^\star(x,j)
+ =-\sqrt{\overline\beta_j}\,\nabla\log p_j(x),
+ \label{eq:discrete-noise-score}
+\end{equation}
+where $p_j$ is the density of $X_j$. Thus noise-prediction training is score
+estimation with a known level-dependent scaling.
+
+The identity raises a practical question: why train a network to predict
+noise instead of training it to predict the score? Neither
+$\varepsilon^\star(x,j)$ nor the score is observed. The sampled vector
+$Z^{(j)}$ is a noisy regression label for $\varepsilon^\star(x,j)$, and the
+rescaled vector $-Z^{(j)}/\sqrt{\overline\beta_j}$ is a noisy regression label
+for the score. The two choices have the same pointwise population target, but
+they weight errors at different noise levels differently.
+
+\begin{proposition}[Noise and score parameterizations]
+\label{prop:noise-score-weighting}
+Define
+\begin{equation}
+ s^\star(x,j):=\nabla\log p_j(x),
+ \qquad
+ \varepsilon_s(x,j):=-\sqrt{\overline\beta_j}\,s(x,j),
+ \label{eq:discrete-score-parameterization}
+\end{equation}
+and, for every square-integrable field
+$s:\R^d\times\{1,\ldots,K\}\to\R^d$, define the score-scaled denoising risk
+\begin{equation}
+ L_{\rm score}(s)
+ :=\frac1K\sum_{j=1}^K
+ \E\left[\left\|s(X_j,j)
+ +\frac{Z^{(j)}}{\sqrt{\overline\beta_j}}\right\|^2\right].
+ \label{eq:discrete-score-risk}
+\end{equation}
+Then
+\begin{align}
+ L_{\rm score}(s)-L_{\rm score}(s^\star)
+ &=\frac1K\sum_{j=1}^K
+ \E\left[\|s(X_j,j)-s^\star(X_j,j)\|^2\right],
+ \label{eq:discrete-score-excess-risk}\\
+ L_{\rm noise}(\varepsilon_s)-L_{\rm noise}(\varepsilon^\star)
+ &=\frac1K\sum_{j=1}^K\overline\beta_j
+ \E\left[\|s(X_j,j)-s^\star(X_j,j)\|^2\right].
+ \label{eq:noise-excess-as-score-error}
+\end{align}
+\end{proposition}
+
+\begin{proof}
+By \cref{eq:discrete-noise-score},
+\[
+ \E\left[-\frac{Z^{(j)}}{\sqrt{\overline\beta_j}}\,
+ \middle|\,X_j=x\right]=s^\star(x,j).
+\]
+The conditional-expectation form of the squared-loss identity gives
+\cref{eq:discrete-score-excess-risk}. The same identity gives
+\[
+ L_{\rm noise}(\varepsilon_s)-L_{\rm noise}(\varepsilon^\star)
+ =\frac1K\sum_{j=1}^K
+ \E\left[\|\varepsilon_s(X_j,j)-
+ \varepsilon^\star(X_j,j)\|^2\right].
+\]
+Substituting
+$\varepsilon_s=-\sqrt{\overline\beta_j}s$ and
+$\varepsilon^\star=-\sqrt{\overline\beta_j}s^\star$ proves
+\cref{eq:noise-excess-as-score-error}.
+\end{proof}
+
+The proposition identifies the reweighting caused by noise prediction. If a
+training iteration selects level $j$ with probability $\rho_j>0$ and
+multiplies its squared noise loss by $\lambda_j>0$, then the excess risk of the
+score field represented by the noise predictor is
+\begin{equation}
+ \sum_{j=1}^K \rho_j\lambda_j\overline\beta_j
+ \E\left[\|s(X_j,j)-s^\star(X_j,j)\|^2\right].
+ \label{eq:effective-score-weight}
+\end{equation}
+The forward schedule determines $\overline\beta_j$, the training-level
+distribution determines $\rho_j$, and the explicit loss weights determine
+$\lambda_j$. Within the population excess risk, their product in
+\cref{eq:effective-score-weight} determines the relative emphasis on score
+error at the different levels.
+
+Directly minimizing \cref{eq:discrete-score-risk} is denoising score matching;
+it does not require an estimate of $p_j$ or a divergence calculation. The
+noise parameterization instead supplies a target whose scale is independent
+of the noise level:
+\begin{equation}
+ \E\|Z^{(j)}\|^2=d,
+ \qquad
+ \E\left\|\frac{Z^{(j)}}{\sqrt{\overline\beta_j}}\right\|^2
+ =\frac d{\overline\beta_j}.
+ \label{eq:target-scale-comparison}
+\end{equation}
+The score-scaled target can therefore become large near the low-noise
+endpoint. Noise prediction improves the scaling of the raw regression target,
+while an unweighted noise loss simultaneously gives low-noise score errors
+less weight. With unrestricted function classes, every positive weighting has
+the same pointwise population minimizer. With a shared finite network and
+imperfect optimization, the parameterization and weighting affect the
+compromise across levels. Classical score matching based on spatial
+derivatives or divergences is another possible objective, distinct from the
+denoising score regression in \cref{eq:discrete-score-risk}.
+
+For positive continuously differentiable densities on $\R^d$, the score and
+the normalization condition determine the density.\endnote{Identification by
+the score. Suppose positive continuously differentiable densities $p$ and $q$
+on $\R^d$ satisfy $\nabla\log p=\nabla\log q$. The function
+$h=\log p-\log q$ has zero gradient. For any $x,y\in\R^d$, differentiating
+$h(x+t(y-x))$ shows that $h(y)=h(x)$; the connectedness of $\R^d$ is used
+here to connect all points by paths. Hence $p=cq$ for some $c>0$, and
+normalization gives $c=1$. On a disconnected domain, a separate constant may
+occur on each connected component.}\label{en:score-identification}
+Consequently, exact score estimation at every noise level identifies the
+corresponding smoothed data laws. \Cref{ex:l23-score-identification} asks you
+to prove the identification statement.
+
+\begin{example}[A noisy two-point distribution\suppmark]
+\label{exm:two-point}
+The two-point law gives a concrete multimodal score. Let $d=1$ and let $X_0$
+equal $-\mu$ and $\mu$ with probability one half each, where $\mu>0$. For
+$X_t=X_0+\sqrt t Z$, Bayes' formula gives
+\begin{equation}
+ \P(X_0=\mu\mid X_t=x)
+ =\frac{e^{\mu x/t}}{e^{\mu x/t}+e^{-\mu x/t}}.
+ \label{eq:two-point-posterior}
+\end{equation}
+Therefore
+\begin{equation}
+ m_t(x):=\E[X_0\mid X_t=x]
+ =\mu\tanh\left(\frac{\mu x}{t}\right),
+ \qquad
+ s^\star(x,t)=\frac{m_t(x)-x}{t}.
+ \label{eq:two-point-score}
+\end{equation}
+At high noise, the posterior mean changes gradually with $x$. At low noise,
+the posterior mean is close to $\mu\operatorname{sign}(x)$ away from zero.
+The score points noisy values toward one of the two modes while retaining
+uncertainty near zero. The generative reverse process combines the score drift
+with fresh noise to preserve this residual uncertainty.
+\Cref{ex:l23-two-point-score} asks you to derive the displayed formulas and
+analyze their limiting behavior.
+\end{example}
+
+At large $j$, the marginal $p_j$ is close to the standard Gaussian density,
+whose score is the simple linear field $-x$. At small and intermediate $j$,
+the score can reflect complicated data geometry, but Gaussian noising makes
+$p_j$ smooth. The normalized target also has controlled average size:
+\begin{equation}
+ \E\|\varepsilon^\star(X_j,j)\|^2
+ \le \E\|Z^{(j)}\|^2=d.
+ \label{eq:noise-target-bound}
+\end{equation}
+The inequality is the $L^2$ contraction property of conditional expectation.
+Gaussian smoothing and the uniform target-scale bound make the regression
+target more structured than an arbitrary vector field. Finite-sample
+performance additionally depends on the data distribution, network class,
+and optimization method.
+
+Predicting the previous vector directly contains the same population
+information: \cref{eq:reverse-conditional-mean} is an affine conversion
+between $\varepsilon^\star(x,j)$ and $\E[X_{j-1}\mid X_j=x]$.
+\Cref{prop:noise-score-weighting} quantifies the corresponding comparison
+between noise and score prediction. Predicting $X_0$ or another linear
+combination is also possible; these parameterizations have equivalent
+pointwise population targets but can induce different target scales and
+different compromises under finite network capacity and optimization.
+
+\subsection{Proof of the reverse-mean formula}
+\label{sec:reverse-mean-proof}
+
+Conditional on $X_0$, the pair $(X_{j-1},X_j)$ is jointly Gaussian. Its
+conditional moments are
+\begin{align*}
+ \E[X_{j-1}\mid X_0]
+ &=\sqrt{\overline\alpha_{j-1}}X_0,
+ &
+ \E[X_j\mid X_0]
+ &=\sqrt{\overline\alpha_j}X_0,\\
+ \Cov(X_{j-1}\mid X_0)
+ &=\overline\beta_{j-1}I_d,
+ &
+ \Cov(X_j\mid X_0)
+ &=\overline\beta_jI_d,\\
+ \Cov(X_{j-1},X_j\mid X_0)
+ &=\sqrt{\alpha_j}\,\overline\beta_{j-1}I_d.
+\end{align*}
+The Gaussian conditioning formula gives
+\begin{align}
+ \E[X_{j-1}\mid X_j,X_0]
+ &=\sqrt{\overline\alpha_{j-1}}X_0
+ +\frac{\sqrt{\alpha_j}\,\overline\beta_{j-1}}
+ {\overline\beta_j}
+ \left(X_j-\sqrt{\overline\alpha_j}X_0\right)\notag\\
+ &=\frac1{\sqrt{\alpha_j}}
+ \left(X_j-\frac{\beta_j}{\sqrt{\overline\beta_j}}Z^{(j)}\right).
+ \label{eq:conditional-reverse-mean}
+\end{align}
+Taking the conditional expectation of \cref{eq:conditional-reverse-mean}
+given $X_j=x$ and using the tower property proves
+\cref{eq:reverse-conditional-mean}. The argument applies to every data law
+$P_0$ because conditioning on $X_0$ leaves only the Gaussian forward
+increments.
+\Cref{ex:l23-gaussian-conditioning} asks you to prove the Gaussian
+conditioning formula by analyzing the regression residual.
+
+The accumulated-noise target therefore gives the exact one-step conditional
+mean. The Gaussian identity converts the global residual from $X_0$ to $X_j$
+into the local mean of $X_{j-1}$ given $X_j$. Approximation enters when the
+learned network replaces $\varepsilon^\star$ and when a simple Gaussian update
+replaces the full reverse conditional law.
+
+\section{How much noise should a reverse step add?}
+\label{sec:reverse-covariance}
+
+The conditional mean alone does not specify the reverse conditional law. The
+sampler in \cref{eq:ddpm-sampler} therefore adds fresh Gaussian noise. The
+conditional covariance identifies its leading variance.
+
+\begin{proposition}[Reverse conditional covariance]
+\label{prop:vp-reverse-covariance}
+Define
+\begin{equation}
+ \widetilde\beta_j
+ =\beta_j\frac{\overline\beta_{j-1}}{\overline\beta_j}.
+ \label{eq:posterior-beta}
+\end{equation}
+Then, for every $x\in\R^d$,
+\begin{equation}
+ \Cov(X_{j-1}\mid X_j=x)
+ =\widetilde\beta_j I_d
+ +\frac{\beta_j^2}{\alpha_j\overline\beta_j}
+ \Cov(Z^{(j)}\mid X_j=x).
+ \label{eq:reverse-total-covariance}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+The Gaussian conditional covariance formula applied after fixing $X_0$ gives
+\begin{equation}
+ \Cov(X_{j-1}\mid X_j,X_0)
+ =\overline\beta_{j-1}I_d
+ -\frac{\alpha_j\overline\beta_{j-1}^2}
+ {\overline\beta_j}I_d
+ =\widetilde\beta_jI_d.
+ \label{eq:within-component-covariance}
+\end{equation}
+The law of total covariance, conditional on $X_j=x$, gives
+\begin{align*}
+ \Cov(X_{j-1}\mid X_j=x)
+ &=\E[\Cov(X_{j-1}\mid X_j,X_0)\mid X_j=x]\\
+ &\quad+\Cov(\E[X_{j-1}\mid X_j,X_0]\mid X_j=x).
+\end{align*}
+The first term is \cref{eq:within-component-covariance}. The second term
+follows from \cref{eq:conditional-reverse-mean}, whose only random quantity
+after conditioning on $X_j=x$ is $Z^{(j)}$. The covariance calculation gives
+\cref{eq:reverse-total-covariance}.
+\end{proof}
+
+The first covariance term is isotropic and does not depend on $x$. The second
+term records the spread of the Gaussian component means obtained by varying
+$X_0$ under $\Law(X_0\mid X_j=x)$; it can be anisotropic and depend on $x$.
+The standard fixed-variance choice
+\begin{equation}
+ \widetilde\sigma_j^2=\widetilde\beta_j
+ \label{eq:ddpm-variance-choice}
+\end{equation}
+matches the exact within-component covariance and omits the second term.
+
+The omitted term is second order in a small local step away from the clean
+endpoint. Indeed, total covariance gives
+\begin{equation}
+ \E[\operatorname{tr}\Cov(Z^{(j)}\mid X_j)]\le d,
+\end{equation}
+and hence
+\begin{equation}
+ \E\!\left[\operatorname{tr} C_j(X_j)\right]
+ \le \frac{d\beta_j^2}{\alpha_j\overline\beta_j},
+ \qquad
+ C_j(x):=\frac{\beta_j^2}{\alpha_j\overline\beta_j}
+ \Cov(Z^{(j)}\mid X_j=x).
+ \label{eq:omitted-covariance-bound}
+\end{equation}
+At a positive noise level with $\overline\beta_j$ bounded away from zero,
+the omitted term is order $\beta_j^2$, whereas
+$\widetilde\beta_j I_d$ is order $\beta_j$. At the first step,
+\begin{equation}
+ \widetilde\beta_1=0,
+ \qquad
+ C_1(x)=\Cov(X_0\mid X_1=x),
+\end{equation}
+so the omitted covariance can be small in absolute size without being small
+relative to the retained covariance. The endpoint behavior is another reason
+to choose a small initial $\beta_1$.
+
+At finite step size, \cref{eq:ddpm-variance-choice} generally does not match
+the full reverse conditional covariance. Matching both covariance terms would
+still not make the Gaussian update exact, because the reverse conditional law
+is generally a Gaussian mixture. In the continuous-time limit, the omitted
+term is second order and the retained term is first order. Lecture 24 turns
+that scaling into an exact reverse process. Deterministic diffusion samplers
+use different reverse dynamics; simply deleting the random term from
+\cref{eq:ddpm-sampler} does not produce the corresponding deterministic
+sampler.
+
+\section{The two-lecture guarantee}
+\label{sec:two-lecture-guarantee}
+
+For a general data law, the finite update in \cref{eq:ddpm-sampler}
+approximates a reverse conditional. A continuous-time version of the same
+denoising and reverse-sampling structure supports a precise theorem. We use
+the additive corruption $X_t=X_0+\sqrt t Z$ from
+\cref{eq:additive-corruption}, write $P_t=\Law(X_t)$, and interpret $t$ as
+the accumulated noise variance. Lecture 24 constructs a Brownian forward
+process with these one-time marginal laws.
+
+Fix $0<\delta<T$. For each $t\in[\delta,T]$, choose a measurable version
+\begin{equation}
+ s^\star(x,t)=\E\left[-\frac Z{\sqrt t}\,\middle|\,X_t=x\right].
+ \label{eq:population-field}
+\end{equation}
+If $\varepsilon^\star(x,t)=\E[Z\mid X_t=x]$, then
+$s^\star(x,t)=-\varepsilon^\star(x,t)/\sqrt t$. Tweedie's identity gives
+$s^\star(x,t)=\nabla\log p_t(x)$. Draw $U$ uniformly
+from $[\delta,T]$, independently of $(X_0,Z)$, and define the score-scaled
+denoising risk of a measurable field
+$s:\R^d\times[\delta,T]\to\R^d$ by
+\begin{equation}
+ L_{\delta,T}(s)
+ =\E\left[\left\|s(X_U,U)+\frac{Z}{\sqrt U}\right\|^2\right].
+ \label{eq:score-risk}
+\end{equation}
+
+\begin{corollary}[Excess denoising risk equals integrated score error]
+\label{cor:risk-score}
+Every square-integrable field $s$ satisfies
+\begin{equation}
+ L_{\delta,T}(s)-L_{\delta,T}(s^\star)
+ =\frac1{T-\delta}\int_\delta^T
+ \E\left[\|s(X_t,t)-\nabla\log p_t(X_t)\|^2\right]dt.
+ \label{eq:integrated-score-error}
+\end{equation}
+In particular, $s^\star$ minimizes $L_{\delta,T}$.
+\end{corollary}
+
+\begin{proof}
+For the input $(X_U,U)$ and target $-Z/\sqrt U$, the conditional mean is
+$s^\star(X_U,U)$. Conditional-expectation orthogonality gives
+\[
+ L_{\delta,T}(s)-L_{\delta,T}(s^\star)
+ =\E\left[\|s(X_U,U)-s^\star(X_U,U)\|^2\right].
+\]
+Tweedie's identity replaces $s^\star(X_t,t)$ by $\nabla\log p_t(X_t)$, and
+averaging over the uniform variable $U$ gives
+\cref{eq:integrated-score-error}.
+\end{proof}
+
+The corollary converts the training excess risk appearing in the sampling
+guarantee into the integrated squared error of the learned score. It is the
+continuous counterpart of \cref{prop:noise-score-weighting}. A noise predictor
+and a field $s$ represent the same prediction through
+\begin{equation}
+ s(x,t)=-\frac{\varepsilon_\theta(x,t)}{\sqrt t}.
+ \label{eq:score-from-noise-preview}
+\end{equation}
+Consequently, the integrand in \cref{eq:score-risk} is
+$t^{-1}\|\varepsilon_\theta(X_t,t)-Z\|^2$. For the additive path,
+the discrete accumulated variance $\overline\beta_j$ is replaced by $t$. The
+sampling guarantee therefore uses a $1/t$-weighted noise-prediction loss,
+whereas an unweighted noise-prediction loss weights score error by $t$. The
+objectives have the same pointwise population minimizer at every $t>0$, but
+only the weighted objective agrees with the integrated score error in
+\cref{eq:integrated-score-error}. \Cref{ex:l23-regression-risk} asks you to
+derive the general vector squared-loss identity and apply it to the continuous
+risk.
+
+The discrete and continuous formulas express the same local mechanism. By
+\cref{eq:ddpm-mean,eq:discrete-noise-score}, the exact discrete reverse mean
+can be written as
+\begin{equation}
+ \mu(x,\varepsilon^\star(x,j),j)
+ =\frac1{\sqrt{\alpha_j}}
+ \left(x+\beta_j\nabla\log p_j(x)\right).
+ \label{eq:vp-mean-score}
+\end{equation}
+When $\beta_j$ is small,
+$1/\sqrt{\alpha_j}=1+\beta_j/2+O(\beta_j^2)$, so the mean increment is, to
+first order, $\beta_j(\nabla\log p_j(x)+x/2)$. The additional $x/2$ term
+comes from undoing the signal contraction in the variance-preserving forward
+step. The additive process has no signal contraction, and its corresponding
+first-order reverse mean increment is simply $h s^\star(x,t)$.
+
+Before introducing continuous-time notation, consider a short reverse step of
+length $h$:
+\begin{equation}
+ \widehat Y_{u+h}\approx \widehat Y_u
+ +h s(\widehat Y_u,T-u)+\sqrt h\,W,
+ \qquad W\sim\cN(0,I_d).
+ \label{eq:reverse-short-step}
+\end{equation}
+The Gaussian vector $W$ is independent of the current state
+$\widehat Y_u$. The field $s$ supplies the mean correction, while
+$\sqrt h\,W$ supplies the prescribed randomness. Let
+$\widehat Y_0\sim\gamma_T:=\cN(0,TI_d)$,
+and let $(\overline B_u)_{u\ge0}$ be standard Brownian motion independent of
+$\widehat Y_0$. Taking the limit as the step size decreases gives the compact
+notation
+\begin{equation}
+ d\widehat Y_u=s(\widehat Y_u,T-u)\,du+d\overline B_u,
+ \qquad
+ \widehat Y_0\sim\gamma_T,
+ \qquad 0\le u\le T-\delta,
+ \label{eq:reverse-destination}
+\end{equation}
+and let $Q_\delta=\Law(\widehat Y_{T-\delta})$. Lecture 24 constructs this
+process from discrete Gaussian increments and explains the differential
+notation in detail.
+For probability laws $P$ and $Q$, write $\KL(P,Q)$ for their relative
+entropy, with value $+\infty$ when $P$ is not absolutely continuous with
+respect to $Q$.
+
+\Needspace{12\baselineskip}
+\begin{theorem}[Denoising risk controls generated-law error]
+\label{thm:two-lecture-guarantee}
+Assume $\E\|X_0\|^2\le M^2$. Assume that the learned reverse process in
+\cref{eq:reverse-destination} and the exact reverse process obtained by
+replacing $s$ with $s^\star$ and the initial law $\gamma_T$ with $P_T$ are well
+posed on $[0,T-\delta]$. Assume also the absolute-continuity and integrability
+conditions required for the change-of-measure argument in Lecture 24. Then
+\begin{align}
+ \KL(P_\delta,Q_\delta)
+ &\le \KL(P_T,\gamma_T)
+ +\frac{T-\delta}{2}
+ \bigl(L_{\delta,T}(s)-L_{\delta,T}(s^\star)\bigr)
+ \label{eq:two-lecture-bound}\\
+ &\le \frac{M^2}{2T}
+ +\frac{T-\delta}{2}
+ \bigl(L_{\delta,T}(s)-L_{\delta,T}(s^\star)\bigr).
+ \label{eq:two-lecture-moment-bound}
+\end{align}
+\end{theorem}
+
+The theorem supplies the central bridge between supervised training and
+generation. The excess regression risk, which is measured using noisy
+training examples, controls the relative entropy between an entire generated
+law and the target noisy-data law, even though training observes no reverse
+trajectory. The two terms also identify the two tasks that generation must
+solve: $M^2/(2T)$ controls the error from replacing the terminal noisy-data
+law $P_T$ by a Gaussian, while the excess-risk term accumulates score error
+over the reverse interval. Increasing $T$ improves the Gaussian terminal
+approximation but lengthens the interval over which score error is accumulated.
+
+The lower cutoff $\delta$ has a different role. Rewriting the risk through
+\cref{eq:score-from-noise-preview} gives
+\begin{equation}
+ L_{\delta,T}(s)
+ =\E\left[\frac1U
+ \|\varepsilon_\theta(X_U,U)-Z\|^2\right].
+ \label{eq:weighted-noise-risk}
+\end{equation}
+The factor $1/U$ gives very small noise levels large weight and becomes
+singular at zero. Moreover, $P_0$ need not have a smooth density. Stopping at
+$\delta>0$ avoids both problems; decreasing $\delta$ moves the target
+$P_\delta$ closer to the original data law.
+
+The preceding theorem concerns the continuous reverse process. A finite
+sampler requires a second statement. Choose a grid
+$0=u_0<u_1<\cdots<u_N=T-\delta$, define
+$h_k=u_{k+1}-u_k$, $t_k=T-u_k$, and
+$h_{\max}=\max_{0\le k<N}h_k$, and run the recursion
+\begin{equation}
+ \widehat Y_{k+1}
+ =\widehat Y_k+h_k s(\widehat Y_k,t_k)+\sqrt{h_k}\,W_{k+1},
+ \qquad
+ \widehat Y_0\sim\gamma_T,
+ \qquad
+ W_{k+1}\stackrel{\mathrm{iid}}{\sim}\cN(0,I_d).
+ \label{eq:finite-additive-sampler}
+\end{equation}
+Let $Q^h_\delta=\Law(\widehat Y_N)$. Let $\mathbf P$ denote the path law of
+the exact reverse process $(Y_u)_{0\le u\le T-\delta}$ initialized from $P_T$
+and using the field $s^\star$. For $u\in[u_k,u_{k+1})$, define the frozen-drift
+error
+\begin{equation}
+ \mathcal D_h(s)
+ =\E_{\mathbf P}\left[\sum_{k=0}^{N-1}\int_{u_k}^{u_{k+1}}
+ \bigl\|s(Y_u,T-u)-s(Y_{u_k},t_k)\bigr\|^2\,du\right].
+ \label{eq:frozen-drift-error}
+\end{equation}
+
+\begin{theorem}[Finite reverse-sampler guarantee]
+\label{thm:finite-sampler-guarantee}
+Assume the conditions of \cref{thm:two-lecture-guarantee}, and assume that
+the change-of-measure argument in Lecture 24 applies to the frozen-drift
+interpolation of \cref{eq:finite-additive-sampler}. Then
+\begin{equation}
+ \KL(P_\delta,Q^h_\delta)
+ \le \frac{M^2}{2T}
+ +(T-\delta)\bigl(L_{\delta,T}(s)-L_{\delta,T}(s^\star)\bigr)
+ +\mathcal D_h(s).
+ \label{eq:finite-sampler-bound}
+\end{equation}
+In particular, if the regularity of $s$ and the reverse process implies
+$\mathcal D_h(s)\le C h_{\max}$, then
+\begin{equation}
+ \KL(P_\delta,Q^h_\delta)
+ \le \frac{M^2}{2T}
+ +(T-\delta)\bigl(L_{\delta,T}(s)-L_{\delta,T}(s^\star)\bigr)
+ +C h_{\max}.
+ \label{eq:finite-sampler-rate}
+\end{equation}
+The constant $C$ can depend on $\delta$ and on the spatial and temporal
+regularity of $s$.
+\end{theorem}
+
+The finite-sampler theorem connects the continuous statement to an executable
+recursion. Its bound separates terminal approximation, learned-score error,
+and time-discretization error. Under the displayed regularity condition, a
+finer grid reduces the third term at rate $h_{\max}$; refinement cannot remove
+the terminal or learning terms. The decomposition therefore identifies which
+part of the system must improve when smaller sampling steps no longer improve
+the generated law.
+
+\subsection{Stochastic and deterministic reverse paths}
+\label{sec:stochastic-deterministic}
+
+The two theorems above analyze a stochastic reverse sampler, whereas the
+generative objective specifies only the sampler's endpoint law. A deterministic
+reverse path can therefore solve the same sampling problem. The Gaussian
+innovation in \cref{eq:finite-additive-sampler} makes the state random even after
+the initial state has been fixed. Forward noising without a compensating
+correction would corrupt an individual image and can destroy fine detail. A
+reverse diffusion step instead combines fresh noise with a score-based drift.
+In the exact continuous-time reverse process, the two terms together produce
+the required noisy-data marginal at every time; the fresh noise does not imply
+a blurred endpoint distribution.
+
+Lecture 24 derives the continuous reverse SDE underlying this recursion and a
+deterministic alternative. The reverse SDE uses fresh noise, while the
+probability-flow ODE uses no randomness after its initial draw. With the exact
+score, the two processes have the same one-time marginal laws and different
+path laws. A DDIM similarly changes the discrete reverse update and admits a
+deterministic member; a deterministic DDIM update is not obtained by deleting
+the Gaussian term from the DDPM update while leaving its mean unchanged.
+Deterministic updates can make the output a reproducible function of the
+initial noise and can reduce the number of network evaluations. Both
+deterministic and stochastic finite-step samplers are used; their quality and
+computational tradeoffs depend on the learned score and numerical method.
+
+An endpoint distance between probability laws cannot distinguish two exact
+samplers with the same endpoint law. The distance also does not determine which
+finite-step sampler has better numerical stability or perceptual quality. The
+finite-sampler theorem above applies to the stochastic recursion because its
+proof compares diffusion processes with the same noise coefficient. Lecture 24
+treats the deterministic dynamics separately.
+
+\subsection{How close is the generated law to the original data law?\suppmark}
+\label{sec:distribution-distances}
+
+The continuous and finite-sampler theorems above control
+$\KL(P_\delta,Q_\delta)$ and $\KL(P_\delta,Q^h_\delta)$, respectively. Both
+bounds compare the smoothed data law $P_\delta$ with a generated law. The
+lecture's original target is $P_0$, so relating the guarantees to that target
+requires a second comparison, between $P_0$ and $P_\delta$. Relative entropy
+controls the generated-law comparisons, while the Wasserstein bound in
+\cref{eq:two-lecture-smoothing} controls the effect of smoothing. The two
+bounds answer different questions and do not combine through a triangle
+inequality because they use different discrepancies. The following supplementary
+subsection explains what each bound certifies and what neither bound says
+about perceptual image quality.
+
+For the continuous-sampler comparison, Lecture 4 showed that Pinsker's
+inequality turns relative-entropy control into a bound on every event
+probability:
+\begin{equation}
+ \bigl|P_\delta(A)-Q_\delta(A)\bigr|
+ \le \TV(P_\delta,Q_\delta)
+ \le \sqrt{\frac{\KL(P_\delta,Q_\delta)}{2}}
+ \qquad\text{for every measurable set }A.
+ \label{eq:kl-tv-interpretation}
+\end{equation}
+Thus small relative entropy controls event probabilities and, with a bound
+proportional to their range, expectations of bounded statistics. Relative
+entropy is asymmetric, and it can be infinite when the first law is not
+absolutely continuous with respect to the second law.
+
+The endpoint comparison between $P_0$ and $P_\delta$ uses a different notion.
+A \emph{coupling} of probability laws $P$ and $Q$ is a pair $(V,W)$ on one
+probability space with $\Law(V)=P$ and $\Law(W)=Q$. For laws on $\R^d$ with
+finite second moments, their \emph{2-Wasserstein distance} is
+\begin{equation}
+ \W_2(P,Q)
+ =\inf_{(V,W)}\left(\E\|V-W\|^2\right)^{1/2},
+ \label{eq:wasserstein-definition}
+\end{equation}
+where the infimum ranges over all couplings of $P$ and $Q$. Small
+$\W_2(P,Q)$ means that some joint matching moves a typical point only a small
+root-mean-square Euclidean distance. The definition does not claim that every
+coupling is good or that a particular sampler supplies the minimizing coupling.
+
+The Wasserstein smoothing bound follows from the coupling already present in
+the noising construction. Couple $X_0\sim P_0$ with
+$X_\delta=X_0+\sqrt\delta Z\sim P_\delta$ using the same $X_0$. Then
+\begin{equation}
+ \W_2^2(P_0,P_\delta)
+ \le \E\|X_\delta-X_0\|^2
+ =\delta\E\|Z\|^2
+ =d\delta,
+ \qquad
+ \W_2(P_0,P_\delta)\le\sqrt{d\delta}.
+ \label{eq:two-lecture-smoothing}
+\end{equation}
+Stopping at $\delta>0$ keeps the target density smooth even when $P_0$ is
+discrete or supported on a lower-dimensional set. The displayed Wasserstein
+bound quantifies the price of that smoothing and tends to zero with $\delta$.
+
+Relative entropy and Wasserstein distance are related under additional
+geometric or tail assumptions. For example, suppose that $P$ and $Q$ are
+supported on a set of Euclidean diameter at most $R$. A maximal coupling and
+Pinsker's inequality give
+\begin{equation}
+ \W_2(P,Q)
+ \le R\sqrt{\TV(P,Q)}
+ \le R\left(\frac{\KL(P,Q)}{2}\right)^{1/4}.
+ \label{eq:bounded-kl-wasserstein}
+\end{equation}
+For pixel vectors in $[0,1]^d$, one may take $R=\sqrt d$, so the resulting
+comparison can be weak in high dimension. Without a bounded-support or tail
+condition, small relative entropy alone does not control $\W_2$. The converse
+also fails: for $G_\sigma=\cN(0,\sigma^2I_d)$,
+\begin{equation}
+ \W_2(\delta_0,G_\sigma)=\sigma\sqrt d\longrightarrow0,
+ \qquad
+ \KL(\delta_0,G_\sigma)=+\infty.
+ \label{eq:wasserstein-not-kl}
+\end{equation}
+The point mass is not absolutely continuous with respect to the Gaussian.
+\Cref{ex:l23-wasserstein-couplings} develops the coupling interpretation, and
+\cref{ex:l23-distance-comparisons} constructs the reverse separation in which
+relative entropy tends to zero while Wasserstein distance diverges.
+
+Neither quantity is a perceptual image metric. The Wasserstein distance in
+\cref{eq:wasserstein-definition} uses Euclidean distance in the selected
+representation: pixel space and autoencoder latent space define different
+geometries. Pixelwise Euclidean distance can assign a large cost to a small
+translation that preserves visual content, and it can understate the
+importance of a small but semantically decisive change. Relative entropy
+compares complete probability laws but does not specify which visual
+differences should matter. Learned perceptual scores such as LPIPS compare
+deep image features and are calibrated using human similarity judgments.
+Such scores answer a complementary empirical question; no general inequality
+turns the raw-space relative-entropy or Wasserstein bounds above into a bound
+on perceptual quality, prompt adherence, or aesthetic quality.
+
+The bounds apply to learned fields with controlled population excess risk.
+Finite data, network approximation, and optimization determine the achieved
+excess risk. The finite theorem analyzes the additive sampler in
+\cref{eq:finite-additive-sampler}. The variance-preserving DDPM update in
+\cref{eq:ddpm-sampler} uses the same denoising-and-reversal mechanism and
+requires the corresponding variance-preserving discretization analysis.
+
+\Needspace{12\baselineskip}
+\paragraph{How the two lectures prove the theorems.}
+Lecture 23 proves that squared-loss denoising identifies a conditional mean,
+that Gaussian denoising converts this conditional mean into the spatial score
+of $P_t$, and that the excess risk in \cref{eq:score-risk} equals integrated
+squared score error. Lecture 24 connects discrete Gaussian updates to the
+stochastic process in \cref{eq:reverse-destination}, proves that the exact
+score reverses the noisy marginal laws, and uses a path-space change of
+measure to prove \cref{thm:two-lecture-guarantee}. The same argument applied
+to a drift frozen over each grid interval proves
+\cref{thm:finite-sampler-guarantee}. Lecture 24 also bounds the terminal
+Gaussian approximation, proves \cref{eq:two-lecture-smoothing}, and gives
+sufficient regularity conditions for $\mathcal D_h(s)=O(h_{\max})$.
+
+\section{Why diffusion can scale to images\suppmark}
+\label{sec:images}
+
+The denoising and score identities hold in every dimension. Their use in
+high-dimensional image spaces depends on estimating the required scores with
+finite data, a finite network, and finite computation. Successful image
+diffusion systems exploit additional statistical structure and engineering
+choices.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\textwidth}
+>{\raggedright\arraybackslash}p{0.33\textwidth}
+>{\raggedright\arraybackslash}p{0.34\textwidth}}
+\toprule
+Difficulty & Practical response & What the response contributes\\
+\midrule
+Millions of correlated pixel coordinates
+& Convolutional U-Nets or transformers on image patches
+& Parameter sharing, spatial locality, multiscale processing, and global attention\\
+Pixel-space computation
+& A pretrained perceptual autoencoder and diffusion in its latent space
+& Lower spatial resolution and removal of some perceptually irrelevant detail\\
+Many noise levels
+& One network conditioned on a noise embedding
+& Shared representations of coarse and fine denoising problems\\
+Finite clean data
+& Fresh noise, crops, flips, and other augmentations
+& Many supervised corruption targets, while retaining the same finite source of clean-image information\\
+Text or class control
+& Pretrained encoders and cross-attention
+& A structured condition supplied to every denoising step\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\Needspace{8\baselineskip}
+Natural images have repeated local patterns, approximate translation
+regularities, correlations across scales, and strong dependencies between
+nearby pixels. Convolution and patch-based attention exploit these properties
+through spatial parameter sharing. A
+multiscale architecture can represent large-scale layout at coarse resolution
+and local texture at fine resolution. The noise schedule also orders the
+prediction problems: high-noise inputs mainly retain coarse information, while
+low-noise inputs require detailed corrections.
+
+Latent diffusion reduces the computational dimension before applying the
+generative model. An encoder maps an image to a lower-resolution array of
+latent vectors; diffusion acts on that array; a decoder maps the generated
+latent back to pixels. The autoencoder supplies part of the image prior and
+determines which distinctions are represented in the latent space.
+Modern image diffusion systems use both convolutional U-Nets and transformer
+backbones on latent patches.
+
+For the architecture discussion, reshape the noisy latent vector as an array
+$X_j\in\R^{H\times W\times c}$, where $H$ and $W$ are its spatial dimensions
+and $c$ is its channel count. Vectorization recovers the earlier space
+$\R^d$ with $d=HWc$. Both backbones in \cref{fig:image-backbones} implement
+the same input--output interface: they receive $X_j$ and the noise level $j$
+and return $\varepsilon_\theta(X_j,j)\in\R^{H\times W\times c}$. The
+architectures differ in how information moves between spatial locations.
+
+\begin{figure}[!htbp]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+  backbonepanel/.style={draw=black!65,rounded corners=7pt,
+    fill=diagramshell,line width=0.8pt},
+  backbonebox/.style={draw=black!70,rounded corners=3pt,fill=white,
+    text width=19mm,minimum height=9mm,align=center,
+    font=\sffamily\footnotesize,inner sep=2.5pt},
+  widebox/.style={backbonebox,text width=29mm},
+  tinybox/.style={backbonebox,text width=12mm,minimum height=7mm},
+  flow/.style={->,>={Latex[length=2.4mm,width=1.6mm]},line width=1.05pt,
+    shorten <=2pt,shorten >=2pt},
+  skip/.style={->,>={Latex[length=2.4mm,width=1.6mm]},line width=1.05pt,
+    draw=diagramaccent,rounded corners=3pt,shorten <=2pt,shorten >=2pt},
+  add/.style={circle,draw=black!70,fill=white,inner sep=0pt,
+    minimum size=5mm,font=\normalsize},
+  archtitle/.style={font=\sffamily\bfseries\large,anchor=west},
+  lab/.style={font=\sffamily\footnotesize,align=center}
+]
+% Convolutional U-Net panel.
+\filldraw[backbonepanel] (-.45,3.15) rectangle (21.65,7.55);
+\node[archtitle] at (0,7.17) {(a) Convolutional U-Net};
+\node[lab,anchor=east,text=courseblue] at (21.30,7.17)
+  {$j\mapsto e(j)$ conditions every block};
+
+\node[lab] (uin) at (.55,5.40) {$X_j$\\$H\!\times\!W\!\times\!c$};
+\node[backbonebox] (u0) at (2.65,5.40)
+  {convolutional\\blocks\\$H\!\times\!W$};
+\node[backbonebox] (u1) at (6.20,4.45)
+  {downsample +\\blocks\\$H/2\!\times\!W/2$};
+\node[backbonebox,fill=diagramgpt] (ub) at (10.00,3.85)
+  {bottleneck\\blocks\\$H/4\!\times\!W/4$};
+\node[backbonebox] (v1) at (13.80,4.45)
+  {upsample +\\blocks\\$H/2\!\times\!W/2$};
+\node[backbonebox] (v0) at (17.35,5.40)
+  {upsample +\\blocks\\$H\!\times\!W$};
+\node[lab,anchor=west] (uout) at (19.15,5.40)
+  {$\varepsilon_\theta(X_j,j)$};
+
+\draw[flow] (uin) -- (u0);
+\draw[flow] (u0) -- (u1);
+\draw[flow] (u1) -- (ub);
+\draw[flow] (ub) -- (v1);
+\draw[flow] (v1) -- (v0);
+\draw[flow] (v0) -- (uout);
+
+\draw[skip] (u0.north) -- ++(0,.62) -| (v0.north);
+\draw[skip] (u1.north) -- ++(0,.50) -| (v1.north);
+\node[lab,text=diagramaccent,fill=diagramshell,inner sep=1.5pt]
+  at (10.00,6.25) {same-resolution skip features};
+
+% Diffusion-transformer panel.
+\filldraw[backbonepanel] (-.45,-1.95) rectangle (21.65,2.70);
+\node[archtitle] at (0,2.32) {(b) Transformer on latent patches};
+\node[lab,anchor=east,text=courseblue] at (21.30,2.32)
+  {$j\mapsto e(j)$ conditions every block};
+
+\node[lab] (tin) at (.55,1.35) {$X_j$\\$H\!\times\!W\!\times\!c$};
+\node[widebox] (patch) at (3.55,1.35)
+  {patchify + position\\embeddings\\$U^0\in\R^{N\times m}$};
+\node[widebox,fill=diagramgpt,text width=34mm] (stack) at (8.05,1.35)
+  {$L$ transformer blocks\\full self-attention};
+\node[widebox] (readout) at (12.65,1.35)
+  {patchwise linear\\readout};
+\node[widebox] (tout) at (17.15,1.35)
+  {unpatchify\\$\varepsilon_\theta(X_j,j)$\\$H\!\times\!W\!\times\!c$};
+\draw[flow] (tin) -- (patch);
+\draw[flow] (patch) -- (stack);
+\draw[flow] (stack) -- (readout);
+\draw[flow] (readout) -- (tout);
+
+\draw[densely dotted,courseblue,line width=1pt]
+  (stack.south) -- (8.05,.43);
+\node[lab,anchor=west,font=\sffamily\footnotesize\bfseries]
+  at (.45,.25) {One full-attention transformer block};
+\node[lab] (hin) at (.65,-.75) {$U$};
+\node[tinybox,text width=8mm] (n1) at (2.10,-.75) {$N_1$};
+\node[backbonebox,text width=25mm,minimum height=7mm] (att) at (4.90,-.75)
+  {multi-head\\full self-attention};
+\node[add] (plus1) at (7.55,-.75) {$+$};
+\node[tinybox,text width=8mm] (n2) at (9.10,-.75) {$N_2$};
+\node[backbonebox,text width=15mm,minimum height=7mm] (ff) at (11.35,-.75)
+  {FFN};
+\node[add] (plus2) at (13.65,-.75) {$+$};
+\node[lab] (hout) at (15.35,-.75) {$\mathcal B(U)$};
+\draw[flow] (hin) -- (n1);
+\draw[flow] (n1) -- (att);
+\draw[flow] (att) -- (plus1);
+\draw[flow] (plus1) -- (n2);
+\draw[flow] (n2) -- (ff);
+\draw[flow] (ff) -- (plus2);
+\draw[flow] (plus2) -- (hout);
+\coordinate (skip1) at (1.25,-.75);
+\coordinate (skip2) at (8.15,-.75);
+\fill (skip1) circle (1.1pt);
+\fill (skip2) circle (1.1pt);
+\draw[skip] (skip1) -- (1.25,-1.55) -- (7.55,-1.55) -- (plus1.south);
+\draw[skip] (skip2) -- (8.15,-1.55) -- (13.65,-1.55) -- (plus2.south);
+\node[lab,anchor=west] at (16.35,-.75)
+  {block inputs and outputs\\have shape $N\times m$};
+\end{tikzpicture}}
+\caption{Two denoising backbones with the same input--output interface.
+Panel (a) reduces spatial resolution to build coarse features, restores the
+resolution, and carries fine features directly to matching decoder stages.
+Panel (b) treats the latent array as a sequence of $N$ patch vectors of width
+$m$. Full self-attention exchanges information among all patches, and the
+readout returns one predicted-noise patch at every location. The blue paths
+are residual or U-Net skip connections. In the transformer inset, $N_1$ and
+$N_2$ are normalization maps, and the FFN acts separately on each patch.
+Both backbones reuse one parameter set across noise levels and supply the
+embedding $e(j)$ to their repeated blocks.}
+\label{fig:image-backbones}
+\end{figure}
+
+\Needspace{6\baselineskip}
+The convolutional U-Net combines local parameter sharing with multiscale
+processing. Downsampling lets fixed-size convolutional kernels combine
+information across larger regions of the original image, while the skip
+connections retain fine spatial features for the matching upsampling stages.
+Practical diffusion U-Nets also place attention blocks at selected
+resolutions; the U-Net structure is the multiresolution path together with
+the skip connections.
+
+A diffusion transformer partitions the latent array into patches and applies
+the normalization--attention--residual--FFN block from
+\href{lecture01.pdf}{Lecture 1}. Full self-attention lets every patch use every
+other patch. Lecture 1's decoder transformer uses causal attention and reads
+out one next-token distribution; the diffusion transformer reads out every
+patch and reassembles the predicted-noise array. The time embedding $e(j)$
+tells either backbone which denoising problem to solve.
+
+Fresh Gaussian corruptions provide many supervised targets for every stored
+image. They improve optimization and expose the model to many neighborhoods of
+the data. The independent information about the clean-image law remains
+limited by the stored images. A model trained on a narrow image collection
+estimates the structure supported by that collection and its architectural
+assumptions.
+
+Together, the listed mechanisms make high-dimensional regression
+computationally and statistically plausible. Generic theoretical bounds often
+deteriorate with the ambient dimension. Results that adapt to smoothness,
+low-dimensional structure, or regular noisy scores explain parts of the
+observed performance. Architecture, optimization, data curation, and
+perceptual evaluation remain essential empirical components.
+
+\section{Conditional generation as conditional score estimation\suppmark}
+\label{sec:conditioning}
+
+Suppose each clean example is paired with a condition $C$, such as a class
+label or text representation. Conditional noise prediction trains
+
+\begin{equation}
+ \varepsilon_\theta(X_J,J,C)
+ \quad\text{against the target }Z.
+ \label{eq:conditional-input}
+\end{equation}
+
+The same regression calculation gives
+
+\begin{equation}
+ -\frac1{\sigma_j}\E[Z\mid X_j=x,C=c]
+ =\nabla_x\log p_j(x\mid c).
+ \label{eq:conditional-score}
+\end{equation}
+
+Thus conditional generation changes the target from an unconditional score to
+a conditional score. In text-to-image latent diffusion, a text encoder supplies
+the condition and cross-attention lets latent image features use it. The
+reverse-time mathematics remains the same after conditioning on $C=c$.
+
+\begin{figure}[!htbp]
+\centering
+\resizebox{0.94\textwidth}{!}{%
+\begin{tikzpicture}[
+  cbox/.style={draw=black!70,rounded corners=3pt,fill=white,
+    minimum height=9mm,text width=25mm,align=center,
+    font=\sffamily\footnotesize,inner sep=2.5pt},
+  denbox/.style={cbox,fill=diagramgpt,text width=36mm,minimum height=14mm},
+  flow/.style={->,>={Latex[length=2.4mm,width=1.6mm]},line width=1.05pt,
+    shorten <=2pt,shorten >=2pt},
+  condflow/.style={flow,draw=diagramaccent},
+  lab/.style={font=\sffamily\footnotesize,align=center}
+]
+\node[cbox] (prompt) at (0,2.75) {text prompt $c$};
+\node[cbox] (encoder) at (4.1,2.75) {pretrained text encoder};
+\node[cbox] (tokens) at (8.2,2.75) {condition tokens $H_c$};
+\node[denbox] (denoiser) at (13.25,0.55)
+  {shared denoiser\\with cross-attention};
+\node[cbox] (noisy) at (4.1,0.55) {noisy latent $X_j$};
+\node[cbox] (time) at (8.2,-1.45) {noise level $j$};
+\node[cbox] (pred) at (18.35,0.55)
+  {$\varepsilon_\theta(X_j,j,c)$};
+\draw[flow] (prompt) -- (encoder);
+\draw[flow] (encoder) -- (tokens);
+\draw[condflow] (tokens.south) -- (8.2,1.75)
+  -- node[lab,above=3pt,fill=white,inner sep=1.5pt]
+  {condition tokens provide cross-attention keys and values}
+  (13.25,1.75) -- (denoiser.north);
+\draw[flow] (noisy) -- (denoiser.west);
+\draw[flow] (time.east) -- (10.0,-1.45) -| (denoiser.south);
+\draw[flow] (denoiser) -- (pred);
+
+\node[lab,text=courseblue] at (7.2,-2.75)
+  {the same denoiser parameters are used in both evaluations};
+\node[cbox] (nullpass) at (2.15,-3.65)
+  {null condition $\varnothing$};
+\node[cbox] (condpass) at (2.15,-5.25)
+  {condition $c$};
+\node[cbox] (uncondout) at (7.35,-3.65)
+  {$s_\theta(x,t,\varnothing)$};
+\node[cbox] (condout) at (7.35,-5.25)
+  {$s_\theta(x,t,c)$};
+\node[denbox,text width=47mm] (combine) at (14.20,-4.45)
+  {$s_{\rm cfg}=s_{\rm uncond}
+   +w(s_{\rm cond}-s_{\rm uncond})$};
+\draw[flow] (nullpass) -- (uncondout);
+\draw[flow] (condpass) -- (condout);
+\draw[flow] (uncondout.east) -- (10.0,-3.65)
+  |- ([yshift=3.5mm]combine.west);
+\draw[flow] (condout.east) -- (10.0,-5.25)
+  |- ([yshift=-3.5mm]combine.west);
+\end{tikzpicture}}
+\caption{Conditioning enters the denoiser through a learned representation of
+the prompt, commonly by cross-attention at several denoising blocks. The
+noise-level embedding still specifies which noisy marginal is being reversed.
+Classifier-free guidance evaluates the same denoiser with the prompt and with
+a null condition, then combines the two score estimates.}
+\label{fig:conditional-diffusion}
+\end{figure}
+
+Classifier-free guidance trains the same architecture with the condition
+occasionally replaced by a null value. Sampling then combines conditional and
+unconditional score estimates, commonly in the form
+
+\begin{equation}
+ s_{\rm cfg}(x,t,c)
+ =s_\theta(x,t,\varnothing)
+ +w\bigl(s_\theta(x,t,c)-s_\theta(x,t,\varnothing)\bigr).
+ \label{eq:cfg}
+\end{equation}
+
+The name \emph{classifier-free} distinguishes this construction from
+classifier guidance, which adds the gradient of a separately trained noisy
+classifier. Bayes' rule gives the score identity
+\begin{equation}
+ \nabla_x\log p_t(x\mid c)-\nabla_x\log p_t(x)
+ =\nabla_x\log p_t(c\mid x).
+ \label{eq:cfg-bayes}
+\end{equation}
+The conditional--unconditional score difference therefore plays the role of
+the classifier gradient without requiring a separate classifier. The choice
+$w=1$ returns the learned conditional score. Values $w>1$ extrapolate in the
+conditioning direction and often increase adherence to the condition while
+reducing diversity. The extrapolated field defines a modified sampler and
+generally differs from the exact score of the original conditional data law.
+
+\section{Take-home messages}
+\label{sec:take-home}
+
+\begin{itemize}[leftmargin=*]
+\item The learning problem is to turn samples from $P_0$ into a sampler for
+$P_0$. Conditional generation replaces $P_0$ by the kernel
+$c\mapsto\Law(X_0\mid C=c)$ but uses the same noising and reversal mechanism.
+\item The variance-preserving forward chain gradually suppresses the data
+vector while maintaining a controlled covariance. Its level-$j$ marginal is
+a scaled clean vector plus one normalized Gaussian perturbation.
+\item The forward noise schedule determines the noisy marginals. The
+distribution used to sample training levels, the loss weights, and the
+reverse-solver grid are separate choices. Small increments keep consecutive
+laws close; their useful placement depends on denoiser error and on the
+reverse solver.
+\item Squared-loss noise prediction learns
+$\varepsilon^\star(x,j)=\E[Z^{(j)}\mid X_j=x]$. Tweedie's identity identifies
+this target with a known multiple of the spatial score
+$\nabla\log p_j(x)$. Direct score regression has the same pointwise population
+target. An unweighted noise-prediction risk weights squared score error at
+level $j$ by $\overline\beta_j$ while keeping the raw regression target at a
+level-independent scale.
+\item The exact reverse conditional mean is an affine function of the
+predicted accumulated noise. A stochastic reverse step also adds fresh noise;
+the standard variance $\widetilde\beta_jI_d$ matches the leading conditional
+covariance for a small step.
+\item The continuous-time theorem separates terminal Gaussian approximation,
+denoising excess risk, endpoint smoothing, and numerical discretization.
+Lecture 24 proves the reverse-time and change-of-measure statements behind
+these bounds.
+\item Forward relative entropy controls event probabilities, while
+$\W_2$ controls average Euclidean displacement under an optimal coupling.
+Neither distributional distance is, by itself, a measure of perceptual image
+quality. Lecture 24 also derives a deterministic reverse process with the same
+exact one-time marginals as the stochastic reverse process.
+\end{itemize}
+
+\printendnotes
+
+\section*{Bibliographical notes}
+
+The discrete training and sampling algorithms in \cref{sec:algorithm} follow
+\citet{ho2020ddpm}. Their simplified noise-prediction objective samples a
+uniform timestep. \citet{nichol2021improved} introduced a cosine schedule,
+learned reverse variances, and timestep importance sampling for parts of the
+variational objective. \citet{karras2022edm} separate the choices of noise
+parameterization, preconditioning, training-noise distribution, and numerical
+sampler.
+
+The denoising-score connection is associated with
+\citet{vincent2011connection}; Tweedie's identity predates modern diffusion
+models. \citet{song2021sde} place denoising score estimation and reverse-time
+SDEs in one continuous-time framework and derive the corresponding
+deterministic probability-flow ODE. The risk decomposition in
+\cref{cor:risk-score} is the standard conditional-mean decomposition applied to
+the denoising target.
+
+\citet{song2021ddim} introduce a family of non-Markovian diffusion models with
+the DDPM training objective and a deterministic member of the corresponding
+sampler family. The discussion of perceptual image distance uses LPIPS only as
+an example: \citet{zhang2018lpips} evaluate distances between deep features
+against human perceptual-similarity judgments. Neither paper supplies a
+general conversion from the distributional bounds in this lecture to
+perceptual image quality.
+
+The discussion of latent image diffusion and cross-attention follows
+\citet{rombach2022latent}. \citet{peebles2023dit} replace the usual U-Net
+backbone by a transformer operating on latent image patches and document
+scaling with model compute. \citet{ho2022cfg} formulate classifier-free
+guidance by jointly estimating conditional and unconditional scores.
+
+Current theory gives partial explanations for high-dimensional performance.
+\citet{chen2023analysis} prove sampling guarantees under weak distributional
+assumptions when accurate scores are supplied, including early-stopped
+guarantees for smoothed target laws. \citet{oko2023minimax} analyze estimation
+rates under function-space assumptions and adaptation to some low-dimensional
+structure. Architecture, finite-sample score estimation, and optimization
+remain distinct parts of the full explanation.
+
+\section*{Glossary}
+
+\begin{description}[style=nextline,leftmargin=1.5em,labelindent=0pt]
+\item[Forward noising chain]
+A Markov chain that progressively reduces the signal-to-noise ratio of a data
+sample by adding Gaussian noise.
+
+\item[Noise schedule]
+The coefficients \((\beta_j)_{j=1}^K\), or an equivalent specification of
+\((a_j,\sigma_j)\), that determine the noise level at every step.
+
+\item[Noise-conditioned network]
+One predictor whose inputs include both a noisy vector and an encoding of its
+noise level.
+
+\item[Accumulated noise]
+The normalized Gaussian perturbation $Z^{(j)}$ that relates a clean vector
+$X_0$ directly to the level-$j$ state through
+$X_j=\sqrt{\overline\alpha_j}X_0+
+\sqrt{\overline\beta_j}Z^{(j)}$.
+
+\item[Spatial score]
+For a positive differentiable density $p_t$, the vector field
+\(s^\star(x,t)=\nabla_x\log p_t(x)\).
+
+\item[Denoising score matching]
+Squared-loss regression of a score field against the observable noisy target
+$-Z/\sigma$ for a corruption of the form $X=aX_0+\sigma Z$. The conditional
+mean of that target is the spatial score of the noisy marginal.
+
+\item[Tweedie's identity]
+The Gaussian-denoising relation
+\(\E[Z\mid X_t=x]=-\sqrt t\,\nabla\log p_t(x)\) for
+$X_t=X_0+\sqrt tZ$. When $X_0$ is integrable, the equivalent posterior-mean
+form is \(\E[X_0\mid X_t=x]=x+t\nabla\log p_t(x)\).
+
+\item[Reverse conditional mean]
+The conditional expectation of the level-$(j-1)$ state given the level-$j$
+state. In the variance-preserving chain, it is obtained from the predicted
+accumulated noise through \cref{eq:reverse-conditional-mean}.
+
+\item[2-Wasserstein distance]
+The smallest root-mean-square Euclidean displacement among all couplings of
+two probability laws with finite second moments. Its value depends on the
+Euclidean geometry of the chosen representation.
+
+\item[Latent diffusion]
+Diffusion performed in the representation space of an image autoencoder rather
+than directly in pixel space.
+
+\item[Convolutional U-Net]
+A denoising backbone that processes an image or latent array at several spatial
+resolutions and passes features between matching downsampling and upsampling
+stages through skip connections.
+
+\item[Diffusion transformer]
+A denoising backbone that represents a noisy image or latent array as patch
+vectors, exchanges information among them through full self-attention, and
+reads out one predicted-noise patch at every location.
+
+\item[Classifier-free guidance]
+A sampling modification that combines conditional and unconditional score
+estimates to change the strength of conditioning.
+\end{description}
+
+\section{Exercises}
+\label{sec:exercises}
+
+\exerciseinstructions
+\setcounter{courseexercise}{0}
+\input{../exercises/l23-schedule-coupling.tex}
+\input{../exercises/l23-regression-risk.tex}
+\input{../exercises/l23-multiple-corruptions.tex}
+\input{../exercises/l23-score-identification.tex}
+\input{../exercises/l23-two-point-score.tex}
+\input{../exercises/l23-gaussian-conditioning.tex}
+\input{../exercises/l23-wasserstein-couplings.tex}
+\input{../exercises/l23-distance-comparisons.tex}
+
+\appendix
+\section{Choosing the noise schedule\suppmark}
+\label{sec:schedule-choice}
+
+The schedule determines the finite collection of corrupted data laws in the
+discrete DDPM from \cref{sec:algorithm}. The noisy laws provide the training
+levels and the nominal reverse steps; a different reverse solver may use
+another grid through the same family. A constant value $\beta_j=\beta$
+produces the cumulative schedule
+\begin{equation}
+ \overline\alpha_j=(1-\beta)^j.
+ \label{eq:constant-beta}
+\end{equation}
+Thus a constant $\beta$ makes $\overline\alpha_j$ decrease geometrically with
+the index $j$. Allowing different values of $\beta_j$ permits other placements
+of the noise levels.
+
+The cumulative coefficients give a direct way to design a schedule. Set
+$\overline\alpha_0=1$ and choose
+\begin{equation}
+ 1=\overline\alpha_0>\overline\alpha_1>\cdots>
+ \overline\alpha_K>0,
+ \qquad
+ \alpha_j=\frac{\overline\alpha_j}{\overline\alpha_{j-1}},
+ \qquad
+ \beta_j=1-\frac{\overline\alpha_j}{\overline\alpha_{j-1}}.
+ \label{eq:schedule-from-cumulative}
+\end{equation}
+For each level, write
+\begin{equation}
+ a_j=\sqrt{\overline\alpha_j},
+ \qquad
+ \sigma_j=\sqrt{\overline\beta_j}.
+ \label{eq:a-sigma}
+\end{equation}
+The two coefficients determine the signal-to-noise ratio
+\begin{equation}
+ \SNR_j=\frac{a_j^2}{\sigma_j^2}
+ =\frac{\overline\alpha_j}{\overline\beta_j}.
+ \label{eq:snr}
+\end{equation}
+
+A schedule should cover the range from a nearly clean input to a terminal law
+that is close to Gaussian. In the variance-preserving family, these endpoint
+requirements mean that $\overline\alpha_1$ is close to one and
+$\overline\alpha_K$ is close to zero. The intermediate levels determine the
+resolution with which the denoiser follows the changing noisy data law. When
+the reverse solver uses the same levels, a large gap in log signal-to-noise
+ratio makes one reverse update span a large change. Additional levels can be
+allocated where the denoiser or score changes rapidly. The data distribution,
+denoiser accuracy, reverse solver, and available number of network evaluations
+determine the useful allocation.
+
+Several standard examples illustrate the choices.
+\begin{itemize}[leftmargin=*]
+\item A constant $\beta$ gives the geometric cumulative schedule in
+\cref{eq:constant-beta}. Choosing a small constant keeps the reverse steps
+small near the strongly non-Gaussian data endpoint, but uses the same local
+variance fraction after the marginals have become closer to Gaussian.
+
+\item The original DDPM used a linearly increasing sequence of $\beta_j$,
+which replaces a small variance fraction near the data endpoint and a larger
+fraction at later steps. The smallest steps therefore occur where the marginal
+is furthest from Gaussian.
+
+\item A cosine schedule specifies the cumulative coefficient by
+\begin{equation}
+ \overline\alpha_j=\frac{f(j/K)}{f(0)},
+ \qquad
+ f(r)=\cos^2\!\left(\frac{r+s}{1+s}\frac\pi2\right),
+ \label{eq:cosine-schedule}
+\end{equation}
+for a small offset $s>0$, and then uses
+\cref{eq:schedule-from-cumulative} to recover $\beta_j$ at the interior
+levels. The ideal endpoint has $\overline\alpha_K=0$; implementations clip the
+corresponding $\beta_K$ below one, leaving a small positive
+$\overline\alpha_K$. The cosine path changes slowly near the two endpoints and
+allocates more levels before the data become almost pure noise. The recovered
+$\beta_j$ values are small near the data endpoint and generally larger near
+the Gaussian endpoint, where little data-dependent signal remains.
+\end{itemize}
+
+Other formulations choose a grid directly in log signal-to-noise ratio or in
+the noise standard deviation. The forward path, the distribution used to
+sample training levels, the loss weights, and the grid used by the reverse
+solver are distinct choices, although all refer to the same family of noisy
+data laws. Under the noise parameterization, changing the forward schedule
+also changes the factors $\overline\beta_j$ in the effective score-error
+weights from \cref{eq:effective-score-weight}.
+
+For the main proofs we use the additive family in
+\cref{eq:additive-corruption}, which corresponds to $a_t=1$ and
+$\sigma_t=\sqrt t$. The variance-preserving family instead has
+$a_t^2+\sigma_t^2=1$. The denoising and score identities in
+\cref{sec:tweedie} hold for both families after substituting the appropriate
+$a_t$ and $\sigma_t$.
+
+The direct representation in \cref{eq:vp-marginal-representation} also means
+that training need not simulate the complete forward chain. A sum of
+one-level population losses depends only on the marginal law at each level.
+The coupling among several noisy versions of the same clean example matters
+only when one estimator evaluates those levels together.
+\Cref{ex:l23-schedule-coupling} isolates that variance question.
+
+\section{Why one noise level is usually sampled\suppmark}
+\label{sec:one-level}
+\label{sec:training-details}
+
+Using one level per example allocates one network evaluation to each selected
+clean example. An optimizer may use several or all levels for the same clean
+example. Every additional level usually requires another evaluation of a
+large denoising network, while drawing another clean example from a stored
+dataset is comparatively inexpensive. For a fixed number of network
+evaluations, independent clean examples can reduce more sources of gradient
+variance than repeated corruptions of one clean example.
+Minibatches typically draw different stored examples and revisit those
+examples across epochs.
+
+The next calculation makes the tradeoff precise. Let
+\(G=g(X_0,J,Z)\in\R^p\) denote an unbiased stochastic gradient with finite
+second moment. Define
+\[
+ m(X_0)=\E[G\mid X_0],
+ \qquad
+ V(X_0)=\Cov(G\mid X_0).
+\]
+
+\begin{proposition}[Repeated corruptions and independent examples]
+\label{prop:gradient-variance}
+Let $G_1,\ldots,G_r$ be conditionally independent copies of $G$ given one
+shared $X_0$, obtained by drawing fresh pairs $(J_i,Z_i)$. Then
+\begin{equation}
+ \Cov\left(\frac1r\sum_{i=1}^rG_i\right)
+ =\Cov(m(X_0))+\frac1r\E[V(X_0)].
+ \label{eq:shared-example-variance}
+\end{equation}
+If \(\widetilde G_1,\ldots,\widetilde G_r\) use independent clean examples as
+well as independent noise levels and Gaussian vectors, then
+\begin{equation}
+ \Cov\left(\frac1r\sum_{i=1}^r\widetilde G_i\right)
+ =\frac1r\Cov(m(X_0))+\frac1r\E[V(X_0)].
+ \label{eq:independent-example-variance}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+The law of total covariance gives
+\[
+ \Cov(G)=\Cov(\E[G\mid X_0])+\E[\Cov(G\mid X_0)].
+\]
+For the shared-example average, the conditional mean is $m(X_0)$ and
+conditional independence divides the conditional covariance by $r$. The
+identity proves \cref{eq:shared-example-variance}. For independent triples,
+ordinary averaging divides the complete covariance by $r$, which gives
+\cref{eq:independent-example-variance} after the same decomposition.
+\end{proof}
+
+Repeated corruptions reduce variation due to $J$ and $Z$, but retain all
+variation due to the selected clean example. Independent examples reduce both
+terms. Multiple levels per example are especially useful when obtaining or
+encoding a clean example is expensive, the dataset is small, or a stratified
+set of levels prevents poor coverage of important noise ranges. Some systems
+therefore use nonuniform timestep sampling, importance weights, or multiple
+noise levels. All these variants share the same population conditional mean at
+every level that retains positive weight.
+
+\section{The full Tweedie calculation\suppmark}
+\label{sec:tweedie-proof}
+
+The noise identity in \cref{thm:tweedie} has an equivalent posterior-mean
+form. If $\E\|X_0\|<\infty$, then
+\begin{equation}
+ \E[X_0\mid X_t=x]=x+t\nabla\log p_t(x).
+ \label{eq:tweedie}
+\end{equation}
+To verify both identities, let $\varphi_t$ be the density of
+$\cN(0,tI_d)$. Gaussian convolution gives
+\[
+ p_t(x)=\E[\varphi_t(x-X_0)],
+ \qquad
+ \nabla p_t(x)
+ =\E\left[-\frac{x-X_0}{t}\varphi_t(x-X_0)\right].
+\]
+Given $X_0=u$, the conditional density of $X_t$ at $x$ is
+$\varphi_t(x-u)$. Bayes' formula therefore gives, for every integrable
+function $g$,
+\begin{equation}
+ \E[g(X_0)\mid X_t=x]
+ =\frac{\E[g(X_0)\varphi_t(x-X_0)]}
+ {\E[\varphi_t(x-X_0)]}
+ =\frac{\E[g(X_0)\varphi_t(x-X_0)]}{p_t(x)}.
+ \label{eq:bayes-gaussian-convolution}
+\end{equation}
+Applying \cref{eq:bayes-gaussian-convolution} with $g(u)=u$ gives
+\[
+ \nabla\log p_t(x)
+ =\frac{\nabla p_t(x)}{p_t(x)}
+ =\frac{\E[X_0\mid X_t=x]-x}{t},
+\]
+which proves \cref{eq:tweedie}. Since
+$Z=(X_t-X_0)/\sqrt t$, conditioning the last relation on $X_t=x$ also gives
+\cref{eq:noise-score}. The calculation remains valid when $X_0$ is a point
+mass: the Gaussian convolution is then a single Gaussian density, and both
+conditional expectations are deterministic functions of $x$.
+
+\begin{thebibliography}{99}
+
+\bibitem[Chen et~al.(2023)Chen, Lee, and Lu]{chen2023analysis}
+Hongrui Chen, Holden Lee, and Jianfeng Lu.
+\newblock Improved analysis of score-based generative modeling: User-friendly
+bounds under minimal smoothness assumptions.
+\newblock In \emph{Proceedings of ICML}, 2023.
+\newblock \url{https://proceedings.mlr.press/v202/chen23q.html}.
+
+\bibitem[Ho et~al.(2020)Ho, Jain, and Abbeel]{ho2020ddpm}
+Jonathan Ho, Ajay Jain, and Pieter Abbeel.
+\newblock Denoising diffusion probabilistic models.
+\newblock In \emph{Advances in Neural Information Processing Systems}, 2020.
+\newblock \url{https://arxiv.org/abs/2006.11239}.
+
+\bibitem[Ho and Salimans(2022)]{ho2022cfg}
+Jonathan Ho and Tim Salimans.
+\newblock Classifier-free diffusion guidance.
+\newblock arXiv:2207.12598, 2022.
+\newblock \url{https://arxiv.org/abs/2207.12598}.
+
+\bibitem[Karras et~al.(2022)Karras, Aittala, Aila, and Laine]{karras2022edm}
+Tero Karras, Miika Aittala, Timo Aila, and Samuli Laine.
+\newblock Elucidating the design space of diffusion-based generative models.
+\newblock In \emph{Advances in Neural Information Processing Systems}, 2022.
+\newblock \url{https://arxiv.org/abs/2206.00364}.
+
+\bibitem[Nichol and Dhariwal(2021)]{nichol2021improved}
+Alexander Quinn Nichol and Prafulla Dhariwal.
+\newblock Improved denoising diffusion probabilistic models.
+\newblock In \emph{Proceedings of ICML}, 2021.
+\newblock \url{https://proceedings.mlr.press/v139/nichol21a.html}.
+
+\bibitem[Oko et~al.(2023)Oko, Akiyama, and Suzuki]{oko2023minimax}
+Kazusato Oko, Shunta Akiyama, and Taiji Suzuki.
+\newblock Diffusion models are minimax optimal distribution estimators.
+\newblock In \emph{Proceedings of ICML}, 2023.
+\newblock \url{https://proceedings.mlr.press/v202/oko23a.html}.
+
+\bibitem[Peebles and Xie(2023)]{peebles2023dit}
+William Peebles and Saining Xie.
+\newblock Scalable diffusion models with transformers.
+\newblock In \emph{Proceedings of ICCV}, 2023.
+\newblock \url{https://arxiv.org/abs/2212.09748}.
+
+\bibitem[Rombach et~al.(2022)Rombach, Blattmann, Lorenz, Esser, and Ommer]{rombach2022latent}
+Robin Rombach, Andreas Blattmann, Dominik Lorenz, Patrick Esser, and Bj\"orn Ommer.
+\newblock High-resolution image synthesis with latent diffusion models.
+\newblock In \emph{Proceedings of CVPR}, 2022.
+\newblock \url{https://arxiv.org/abs/2112.10752}.
+
+\bibitem[Song et~al.(2021)Song, Meng, and Ermon]{song2021ddim}
+Jiaming Song, Chenlin Meng, and Stefano Ermon.
+\newblock Denoising diffusion implicit models.
+\newblock In \emph{Proceedings of ICLR}, 2021.
+\newblock \url{https://arxiv.org/abs/2010.02502}.
+
+\bibitem[Song et~al.(2021)Song, Sohl-Dickstein, Kingma, Kumar, Ermon, and Poole]{song2021sde}
+Yang Song, Jascha Sohl-Dickstein, Diederik~P. Kingma, Abhishek Kumar,
+Stefano Ermon, and Ben Poole.
+\newblock Score-based generative modeling through stochastic differential
+equations.
+\newblock In \emph{Proceedings of ICLR}, 2021.
+\newblock \url{https://arxiv.org/abs/2011.13456}.
+
+\bibitem[Vincent(2011)]{vincent2011connection}
+Pascal Vincent.
+\newblock A connection between score matching and denoising autoencoders.
+\newblock \emph{Neural Computation}, 23(7):1661--1674, 2011.
+\newblock \url{https://doi.org/10.1162/NECO_a_00142}.
+
+\bibitem[Zhang et~al.(2018)Zhang, Isola, Efros, Shechtman, and Wang]{zhang2018lpips}
+Richard Zhang, Phillip Isola, Alexei~A. Efros, Eli Shechtman, and Oliver Wang.
+\newblock The unreasonable effectiveness of deep features as a perceptual
+metric.
+\newblock In \emph{Proceedings of CVPR}, 2018.
+\newblock \url{https://arxiv.org/abs/1801.03924}.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,49 @@
+\begin{exercisechunk}
+\item \textbf{Same Gaussian marginals, different path laws.}
+\label[exercise]{ex:l24-gaussian-reverse}
+\exerciseprofile{3}{2}{3}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Distinguish a reverse SDE from its probability-flow ODE through two-time
+covariances.}
+Work in one dimension. Fix $\tau>0$ and $T>0$, and write
+$A_u=\tau^2+T-u$. Consider
+\begin{align*}
+ dY_u&=-\frac{Y_u}{A_u}\,du+d\overline B_u,
+ &Y_0&\sim\cN(0,A_0),\\
+ \frac{d\widetilde Y_u}{du}&=-\frac{\widetilde Y_u}{2A_u},
+ &\widetilde Y_0&\sim\cN(0,A_0).
+\end{align*}
+The two initial variables have the same law, but they need not be defined on
+the same probability space.
+\begin{enumerate}[(a)]
+\item Solve the ODE explicitly and verify that
+$\widetilde Y_u\sim\cN(0,A_u)$.
+For $0\le u\le v<T$, show that
+\[
+ \operatorname{Cov}(\widetilde Y_u,\widetilde Y_v)=\sqrt{A_uA_v}.
+\]
+\item Solve the SDE from time $u$ to time $v$ in the form
+\[
+ Y_v=\frac{A_v}{A_u}Y_u
+ +\int_u^v\frac{A_v}{A_r}\,d\overline B_r.
+\]
+Use this representation to verify that $Y_u\sim\cN(0,A_u)$ for every
+$u$ and that
+\[
+ \operatorname{Cov}(Y_u,Y_v)=A_v
+ \qquad(0\le u\le v<T).
+\]
+\item Compute
+$\operatorname{Var}(Y_v\mid Y_u)$ and
+$\operatorname{Var}(\widetilde Y_v\mid\widetilde Y_u)$.
+Use these quantities and the two-time covariances to prove that the path laws
+are different although every one-time marginal agrees.
+\item Compute the correlation between times $u<v$ for both processes.
+Explain which process retains all randomness from its initial state and which
+process introduces fresh conditional randomness.
+\end{enumerate}
+\begin{hints}
+The integrating factor for the SDE from $u$ to $v$ is $A_v/A_u$. For the
+stochastic-integral variance, evaluate
+$A_v^2\int_u^v A_r^{-2}\,dr$.
+\end{hints}
+\end{exercisechunk}

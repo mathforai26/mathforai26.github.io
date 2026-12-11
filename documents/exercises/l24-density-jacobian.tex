@@ -1,0 +1,35 @@
+\begin{exercisechunk}
+\item \textbf{The Jacobian missing from naive density transport.}
+\label[exercise]{ex:l24-density-jacobian}
+\exerciseprofile{2}{2}{2}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Identify the volume-change term that turns drift into a divergence in the
+Fokker--Planck equation.}
+Let $V_0$ have a continuously differentiable density $q_0$ on $\R^d$,
+and consider the deterministic dynamics
+\[
+ \frac{dV_u}{du}=V_u.
+\]
+\begin{enumerate}[(a)]
+\item Solve the dynamics and derive the density
+\[
+ q_u(y)=e^{-du}q_0(e^{-u}y).
+\]
+\item Verify that $q_u$ integrates to one. Show that the naive shifted density
+$\widetilde q_u(y)=q_0(e^{-u}y)$ integrates to $e^{du}$, and identify the
+missing change-of-variables factor.
+\item Verify directly that
+\[
+ \partial_u q_u(y)=-\langle\nabla,yq_u(y)\rangle.
+\]
+Your calculation should display separately the terms
+$-d q_u(y)$ and $-\langle y,\nabla q_u(y)\rangle$.
+\item If $V_0\sim\cN(0,\sigma^2I_d)$, identify the law of $V_u$ and
+derive the differential equation satisfied by one coordinate's variance.
+Explain how the density normalization term in part (a) records the expanding
+volume of the flow.
+\end{enumerate}
+\begin{hints}
+For part (a), use $V_u=e^uV_0$ and apply the multivariate
+change-of-variables formula.
+\end{hints}
+\end{exercisechunk}

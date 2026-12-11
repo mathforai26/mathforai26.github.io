@@ -1,0 +1,65 @@
+\begin{exercisechunk}
+\item \textbf{Communication-optimal tiled matrix multiplication.}
+\label[exercise]{ex:l25-tiled-matmul}
+\exerciseprofile{3}{3}{3}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Derive the traffic of tiled matrix multiplication and compare it with a
+communication lower bound.}
+Let $A,B\in\R^{m\times m}$, and compute $C=AB$ by the classical algorithm.
+Each scalar occupies $s$ bytes, and fast memory can hold
+$\mu=\lfloor M/s\rfloor$ scalars. Assume that an integer $b$ divides $m$ and
+that $3b^2\le\mu$.
+
+Partition all three matrices into $b\times b$ tiles. Process one output tile
+$C_{IJ}$ at a time. Initialize that tile to zero in fast memory. For
+$K=1,\ldots,m/b$, load $A_{IK}$ and $B_{KJ}$ and add
+$A_{IK}B_{KJ}$ to the retained output tile. Write $C_{IJ}$ to slow memory
+after all $K$-tiles have been processed.
+\begin{enumerate}[(a)]
+\item Explain why $3b^2\le\mu$ is sufficient for the schedule: fast memory
+simultaneously retains one tile from each of $A$, $B$, and $C$.
+
+\item Using the lecture convention that one multiply--accumulate counts as
+two floating-point operations, show that
+\begin{equation}
+ F=2m^3,
+ \qquad
+ \mathsf Q_{\rm tile}(b)
+ =s\left(\frac{2m^3}{b}+m^2\right).
+ \label{eq:exercise-tiled-matmul-traffic}
+\end{equation}
+Derive the corresponding arithmetic intensity $F/\mathsf Q_{\rm tile}(b)$.
+
+\item Ignore integer rounding and select the largest possible square tile,
+\[
+ b=\min\left\{m,\sqrt{\frac{\mu}{3}}\right\}.
+\]
+Show that
+\[
+ \mathsf Q_{\rm tile}(b)
+ =O\left(s\left(\frac{m^3}{\sqrt\mu}+m^2\right)\right).
+\]
+When $b\le m$, show that the arithmetic intensity is $\Theta(b/s)$.
+
+\item Use the following communication lemma; a proof is not required.
+
+\emph{Phase lemma.} Suppose a phase begins with at most $\mu$ scalars in
+fast memory and imports at most $\mu$ additional scalars. The phase can form
+at most $C\mu^{3/2}$ distinct classical products
+$A_{ik}B_{kj}$, for a numerical constant $C$ independent of $m$ and $\mu$.
+
+Partition any execution into phases that transfer $\mu$ scalars, except
+possibly for the final phase. Derive
+\[
+ \mathsf Q
+ =\Omega\left(s\left(\frac{m^3}{\sqrt\mu}+m^2\right)\right).
+\]
+Conclude that the tiled schedule in part (c) has asymptotically optimal data
+movement among classical matrix-multiplication algorithms.
+\end{enumerate}
+\begin{hints}
+For part (b), there are $(m/b)^2$ output tiles. Each output tile uses $m/b$
+pairs of input tiles. For part (d), the classical algorithm forms $m^3$
+products. Divide that count by the maximum number formed in one phase, and
+also account for the compulsory input and output traffic.
+\end{hints}
+\end{exercisechunk}

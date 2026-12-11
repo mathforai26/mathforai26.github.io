@@ -12,7 +12,7 @@
 \usepackage{../exercises/course-exercises}
 
 % Revision date: maintained by scripts/build_lecture_notes.py. Keep this command.
-\newcommand{\lecturerevised}{2026-11-07 09:29 UTC+00:00}
+\newcommand{\lecturerevised}{2026-12-06 21:58 UTC-06:00}
 \usepackage{eso-pic}
 \AddToShipoutPictureBG{%
   \AtPageLowerLeft{%
@@ -541,7 +541,7 @@ Use the runtime described in \cref{sec:runtime}, with the fixed classical
 first-order calculus and the structured proof construction in
 \hyperref[app:proof-format]{Appendix~\ref*{app:proof-format}}. Assume that the
 runtime's mechanical operations are correct and the checking model satisfies
-\eqref{eq:trusted-checker}. Assume that the source and target validation establishes true
+the condition in \cref{eq:trusted-checker}. Assume that the source and target validation establishes true
 premises under the intended interpretation and a target condition sufficient
 for the actual task. Then the following properties hold.
 \begin{enumerate}[label=(\roman*),leftmargin=*]
@@ -575,7 +575,7 @@ all of those lengths.
 \begin{proof}
 For (i), consider an accepted certificate under the intended interpretation.
 Every positive model judgment concerns an input in $W$ and equals its
-correct value under $v$, by \eqref{eq:trusted-checker}. Every source step
+correct value under $v$, by \cref{eq:trusted-checker}. Every source step
 is therefore true by source validation. At an inference, its
 premises have already been checked, the runtime has established that the
 actual expressions match the rule, and the bounded judgment licenses that
@@ -583,7 +583,8 @@ rule with its checked side conditions. Induction through the proof shows
 that each conclusion follows from its recorded undischarged assumptions.
 At the final conclusion, only validated source premises remain. The target
 therefore holds. Its checked connection to the task and the runtime's
-binding to the actual returned answer give \eqref{eq:runtime-soundness}.
+binding to the actual returned answer prove the claim in
+\cref{eq:runtime-soundness}.
 For the list procedure, the induction adds one verified entry at a time,
 and coverage establishes the universal requirement on the returned list.
 
@@ -593,7 +594,7 @@ records preserves the derivation. Conversely, every accepted record
 reconstructs a valid derivation because the runtime checks all of those
 fields. The detailed construction and polynomial bounds are proved in
 \hyperref[app:proof-format]{Appendix~\ref*{app:proof-format}}. Thus accepted
-records exist exactly when $\Gamma\vdash A$. Equation~\eqref{eq:fol-complete}
+records exist exactly when $\Gamma\vdash A$. \cref{eq:fol-complete}
 gives the equivalence with $\Gamma\models A$.
 \end{proof}
 
@@ -644,7 +645,7 @@ A new proof language needs its own encoding argument; no polynomial
 conversion from every possible proof formalism is being claimed.
 
 Completeness for \emph{semantic consequence} depends on the logic.
-Equation~\eqref{eq:fol-local} uses the completeness of classical first-order
+\cref{eq:fol-local} uses the completeness of classical first-order
 logic. For a different logic, sound checking still preserves correctness,
 but the same equivalence requires an appropriate completeness theorem.
 Even in first-order arithmetic, the equivalence concerns truth in all
@@ -930,7 +931,8 @@ has the unique solution
  \label{eq:allocation-solution}
 \end{equation}
 Rounding each $n_i^*$ up to the smallest odd positive integer gives a
-majority-vote algorithm satisfying \eqref{eq:joint-confidence}, at cost
+majority-vote algorithm satisfying the joint guarantee in
+\cref{eq:joint-confidence}, at cost
 less than $\sum_i c_i n_i^*+2\sum_i c_i$.
 \end{proposition}
 \begin{proof}
@@ -945,8 +947,8 @@ $\lambda$ for $\sum_i\delta_i=\delta$, stationarity gives
  -a_i/\delta_i+\lambda=0,\qquad
  \lambda=A_{\mathrm{cost}}/\delta.
 \]
-Thus \eqref{eq:allocation-solution} is the unique optimum. Rounding upward
-decreases each error bound in \eqref{eq:union-confidence} and adds less
+The allocation in \cref{eq:allocation-solution} is the unique optimum. Rounding upward
+decreases each error bound in \cref{eq:union-confidence} and adds less
 than two repetitions per question, proving both remaining claims.
 \end{proof}
 
@@ -971,7 +973,7 @@ The distance needed for stopping must account
 for every inspection of the data. Reusing a fixed-sample error allowance
 at arbitrarily many inspections would not provide the same guarantee.
 
-Retain \eqref{eq:margin-assumption}, but supply no $\gamma_i$ to the
+Retain the margin assumption in \cref{eq:margin-assumption}, but supply no $\gamma_i$ to the
 runtime. Fix $0<\delta<1/2$. For question $i$, the empirical mean and its
 expectation after $n$ judgments are
 \begin{equation}
@@ -1007,9 +1009,9 @@ again. After every question has stopped, return the answer vector.
 
 \begin{proposition}[Reliable decisions with unknown margins]
 \label{prop:unknown-margins}
-Under \eqref{eq:margin-assumption}, the procedure
-\eqref{eq:sequential-radius}--\eqref{eq:sequential-stop} terminates almost
-surely and satisfies \eqref{eq:joint-confidence}. Let $N_i$ be the random
+Under the margin assumption in \cref{eq:margin-assumption}, the procedure
+defined by \crefrange{eq:sequential-radius}{eq:sequential-stop} terminates almost
+surely and satisfies the joint guarantee in \cref{eq:joint-confidence}. Let $N_i$ be the random
 number of judgments used for question $i$ and let $C=\sum_i c_iN_i$.
 There is a universal constant $K_0$ such that
 \begin{equation}
@@ -1021,7 +1023,8 @@ The procedure uses neither the margins nor a common positive lower bound
 on them.
 \end{proposition}
 \begin{proof}
-The two-sided Hoeffding inequality and \eqref{eq:sequential-radius} give
+The two-sided Hoeffding inequality with the radius in
+\cref{eq:sequential-radius} gives
 \[
  \P\bigl(|\widehat\mu_i(n_k)-\overline\mu_i(n_k)|>r_k\bigr)
  \le 2e^{-2n_kr_k^2}=\alpha_{i,k}.
@@ -1046,7 +1049,7 @@ Write $L_i=\log(m/\delta)+\log\log(e/\gamma_i)$. The radius formula gives
 Indeed, take the first power of two above $M\gamma_i^{-2}L_i$ for a
 sufficiently large universal constant $M$. Its index has
 $\log(k+2)=O(\log\log(e/\gamma_i)+\log(1+L_i))=O(L_i)$.
-The logarithm in \eqref{eq:sequential-radius} is then $O(L_i)$, so
+The logarithm in \cref{eq:sequential-radius} is then $O(L_i)$, so
 increasing $M$ makes $r_k\le\gamma_i/4$.
 On $\cG$, the procedure stops by stage $k_i$: the empirical mean is at
 least $\gamma_i-r_{k_i}>r_{k_i}$ from $1/2$ on the correct side.
@@ -1067,8 +1070,8 @@ Since $N_i$ takes dyadic values, its tail sum satisfies
 For the last inequality, bound each summand
 $2^ke^{-a2^k}$ by $2\int_{2^{k-1}}^{2^k}e^{-at}\,dt$, with
 $a=\gamma_i^2/2$. The finite expectation proves almost-sure termination.
-Summing with weights $c_i$ proves \eqref{eq:unknown-margin-cost};
-correctness on $\cG$ proves \eqref{eq:joint-confidence}.
+Summing with weights $c_i$ proves the bound in \cref{eq:unknown-margin-cost};
+correctness on $\cG$ proves the joint guarantee in \cref{eq:joint-confidence}.
 \end{proof}
 
 The stopping rule adapts the number of judgments to the observations.
@@ -1376,7 +1379,7 @@ Each symbol denotes a Boolean condition about the same applicant. These
 letters are local notation for this example.
 
 
-The runtime stores the formulas in \eqref{eq:tax-rules} as premises and
+The runtime stores the formulas in \cref{eq:tax-rules} as premises and
 preserves the meaning of each proposition across its uses. In particular,
 the $H$ used by the second rule is the condition defined by the first.
 The dependency graph below records those references. The graph helps
@@ -1431,7 +1434,7 @@ a trusted check, or have a separately justified local proof.
 \begin{proposition}[Composition of checked interpretations]
 \label{prop:interpretations}
 Suppose the graph contains every semantic dependency of its nodes,
-\eqref{eq:local-meaning} holds at every nonsource node, and source inputs
+\cref{eq:local-meaning} holds at every nonsource node, and source inputs
 and parent references are bound correctly. Then evaluation using the
 $h_u$ agrees at every node with evaluation using the $g_u$, for every
 external input in the declared domains.
@@ -1441,7 +1444,7 @@ Order the nodes topologically. The values agree at source nodes because
 the external inputs are the same. Suppose the values agree at the parents
 of a node $u$, and let their common tuple be $z$. The implemented value
 is $h_u(z)$, while the value required by the source meaning is $g_u(z)$.
-Equation~\eqref{eq:local-meaning} makes the values equal. Induction covers
+\cref{eq:local-meaning} makes the values equal. Induction covers
 all nodes.
 \end{proof}
 
@@ -1480,7 +1483,7 @@ specify a bounded number of immediate premises, formula and term slots,
 and structural conditions. A \emph{rule schema} is a fixed inference
 pattern whose slots can be filled by expressions of the appropriate types.
 The full list of schemata, including the classical rule for proof by
-contradiction, is part of the chosen calculus. The rule in \eqref{eq:modus-pattern} illustrates the interface; it is not
+contradiction, is part of the chosen calculus. The rule in \cref{eq:modus-pattern} illustrates the interface; it is not
 the whole calculus.
 
 
@@ -1642,13 +1645,13 @@ The correct judgment function satisfies $v(0w)=v_{\mathcal P}(w)$ for
 $w\in W_{\mathcal P}$ and gives the correct designated task judgment on
 $1w$ for $w\in W_{\mathrm{task}}$. The checking model $f$ returns these
 values on $W$ and returns $0$ on every queried bounded string outside $W$,
-as required by \eqref{eq:trusted-checker}. The internal procedure $C^f$ in
+as required by the condition in \cref{eq:trusted-checker}. The internal procedure $C^f$ in
 the main text is $C^{v_{\mathcal P}}$ with every rule request prefixed by
 its tag and submitted to $f$. Its guarantees are unchanged because those
 requests belong to $W$ by construction. No general procedure for recognizing
 $W_{\mathrm{task}}$ is required of the runtime. For fully formal rules,
 $v_{\mathcal P}$ can be implemented in software. A learned checker satisfying
-\eqref{eq:trusted-checker} supports the same guarantees.
+the condition in \cref{eq:trusted-checker} supports the same guarantees.
 The task judgments include the bounded sentence checks and plan check in
 \cref{ex:writing}; the runtime composes their results with the formal
 inferences.
@@ -1719,7 +1722,7 @@ significant digits already differ.
 
 A propositional formula uses Boolean variables and connectives, without
 quantifiers over objects. For the tax example, let $\Gamma$ contain the
-two equivalences in \eqref{eq:tax-rules}, let $C=R\land L\land\neg B$,
+two equivalences in \cref{eq:tax-rules}, let $C=R\land L\land\neg B$,
 and take the conclusion to be $E$. Testing sufficiency by exhaustive
 evaluation is a complete alternative to the short derivation in the main
 text.
@@ -1737,8 +1740,8 @@ A propositional formula is \emph{unsatisfiable} if it evaluates to false
 under every assignment to its variables. The empty conjunction, when
 $\Gamma$ is empty, has value true.
 
-Enumerating all assignments supplies an elementary certificate for
-\eqref{eq:unsatisfiability}. For each assignment, the generator records
+Enumerating all assignments supplies an elementary certificate for the
+equivalence in \cref{eq:unsatisfiability}. For each assignment, the generator records
 values at every connective in the formula's syntax tree. The runtime
 checks the variables against that assignment, supplies the correctly bound
 child values to each gate check, and requires the root value to be zero.
@@ -1749,7 +1752,7 @@ The checker sees a connective and at most three Boolean values, for example
 \begin{example}[One row of an eligibility certificate]
 \label{ex:truth-row}
 Take $(R,L,S,B,H,E)=(1,1,0,0,1,1)$. Evaluate the counterexample formula
-from \eqref{eq:unsatisfiability} with $A=E$ by the following small operations.
+in \cref{eq:unsatisfiability} with $A=E$ by the following small operations.
 The letters on the left name intermediate values, not additional free
 variables.
 \begin{center}
@@ -1786,7 +1789,7 @@ For one assignment, the input values are fixed by the runtime. Induction
 through the formula makes every correctly checked intermediate value equal
 to its actual truth value. An accepted root test therefore proves that
 $F$ is false for that assignment. Complete coverage proves the right side
-of \eqref{eq:unsatisfiability}, and hence sufficiency.
+of \cref{eq:unsatisfiability}, and hence sufficiency.
 
 Conversely, if sufficiency holds, $F$ is false on every assignment. Write
 the actual intermediate truth values for each assignment. Every local

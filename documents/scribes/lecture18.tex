@@ -12,7 +12,7 @@
 \usepackage{../exercises/course-exercises}
 
 % Revision date: maintained by scripts/build_lecture_notes.py.
-\newcommand{\lecturerevised}{2026-11-08 15:30 UTC+01:00}
+\newcommand{\lecturerevised}{2026-12-06 21:55 UTC-06:00}
 \usepackage{eso-pic}
 \AddToShipoutPictureBG{%
   \AtPageLowerLeft{%
@@ -85,6 +85,10 @@ November 3, 2026
 \end{minipage}}
 \end{center}
 
+\noindent Jiabin Fan and Alireza Masoumian prepared separate scribes of the
+November 3 lecture. Csaba Szepesv\'ari prepared and expanded the present notes.
+
+\medskip
 Can log-loss behavior cloning avoid compounding error, and when does
 interaction help? For a finite policy class containing a stochastic teacher,
 analysis of complete-episode likelihood gives a cloning guarantee without an
@@ -92,6 +96,15 @@ additional horizon penalty from distribution shift. We then compare data
 collection methods: selected teacher queries can save teacher actions, and a
 tabular reinforcement-learning example separates adaptive from passive
 collection by polynomial versus exponential sample requirements.
+
+\noindent\textbf{Scope relative to class.}
+The class covered the language-generation and controlled-process setup,
+trajectory costs, log-loss behavior cloning, the compounding-error example,
+the finite-class Hellinger guarantee and cost-transfer bound with their proofs,
+and a closing comparison of passive and adaptive data collection. The detailed
+information-per-demonstration, teacher-query, and lower-bound analyses in
+\cref{sec:information,sec:interaction,sec:rl} were developed after class from
+that closing comparison.
 
 \noindent\textbf{Reading guide.}
 We begin with language generation and the finite-horizon policy framework.
@@ -1366,7 +1379,7 @@ proof; \cref{thm:bc} includes a per-action optimization tolerance explicitly.
 The information-counting examples connect to the repeated-observation
 calculations in \href{lecture06.pdf}{Lecture 6}.
 For the connection between square-root densities, Fisher information, and
-asymptotic likelihood theory mentioned in Endnote~\ref{en:fisher}, see
+asymptotic likelihood theory mentioned in \cref{en:fisher}, see
 \citet{bartlett2013}, especially the discussion of differentiability in
 quadratic mean. The Bernoulli calculation in the main text uses only the
 variance of an empirical frequency and an elementary square-root identity.

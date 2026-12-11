@@ -1,0 +1,45 @@
+\begin{exercisechunk}
+\item \textbf{Classifier-free guidance in a Gaussian observation model.}\suppmark
+\label[exercise]{ex:l24-classifier-free-guidance}
+\exerciseprofile{2}{2}{3}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Determine explicitly how a guidance scale changes conditional mean and
+variance.}
+Let $X\sim\cN(0,1)$ and let the condition be
+\[
+ C=X+\eta,
+ \qquad \eta\sim\cN(0,\tau^2),
+\]
+where $\tau>0$ and $\eta$ is independent of $X$. For a fixed observed value
+$C=c$, let $s_0(x)=\frac{d}{dx}\log p_X(x)$ and
+$s_c(x)=\frac{d}{dx}\log p_{X\mid C=c}(x)$. Define
+\[
+ s_w(x)=s_0(x)+w\bigl(s_c(x)-s_0(x)\bigr),
+ \qquad w\ge0.
+\]
+\begin{enumerate}[(a)]
+\item Derive the conditional law
+\[
+ X\mid C=c
+ \sim\cN\left(\frac{c}{1+\tau^2},
+                      \frac{\tau^2}{1+\tau^2}\right).
+\]
+\item Compute $s_0$, $s_c$, and $s_c-s_0$. Verify directly that
+\[
+ s_c(x)-s_0(x)=\frac{d}{dx}\log p_{C\mid X=x}(c).
+\]
+\item Show that $s_w$ is the score of
+\[
+ \cN\left(\frac{wc}{\tau^2+w},
+                  \frac{\tau^2}{\tau^2+w}\right).
+\]
+Check that $w=0$ and $w=1$ recover the unconditional and conditional laws.
+\item For $w>1$, compare the guided mean and variance with the exact
+conditional mean and variance. Explain, using both comparisons, why guidance
+can increase adherence to the condition while reducing coverage. State why
+the guided law is not the original conditional law when $w>1$.
+\end{enumerate}
+\begin{hints}
+The conditional-Gaussian formula gives part (a). A univariate Gaussian
+$\cN(m,v)$ has score $-(x-m)/v$.
+\end{hints}
+\end{exercisechunk}

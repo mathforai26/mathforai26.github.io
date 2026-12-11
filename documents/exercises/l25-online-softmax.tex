@@ -1,0 +1,44 @@
+\begin{exercisechunk}
+\item \textbf{Exact softmax from blocks.}
+\label[exercise]{ex:l25-online-softmax}
+\exerciseprofile{2}{2}{2}{\exproof\quad\excalculation\quad\exinterpretation}{%
+Prove the invariant that permits exact attention without materializing its
+complete score matrix.}
+Let $(s_j,v_j)$ be a finite collection with $s_j\in\R$ and
+$v_j\in\R^{d_h}$. For every nonempty index set $A$, define
+\[
+ m_A=\max_{j\in A}s_j,
+ \qquad
+ \ell_A=\sum_{j\in A}e^{s_j-m_A},
+ \qquad
+ z_A=\sum_{j\in A}e^{s_j-m_A}v_j.
+\]
+Let $A$ and $B$ be disjoint and nonempty.
+\begin{enumerate}[(a)]
+\item With $m=\max\{m_A,m_B\}$, derive
+\[
+ \ell_{A\cup B}=e^{m_A-m}\ell_A+e^{m_B-m}\ell_B,
+ \qquad
+ z_{A\cup B}=e^{m_A-m}z_A+e^{m_B-m}z_B.
+\]
+\item Use induction over an arbitrary partition into blocks to prove that the
+blockwise update returns
+\[
+ \frac{z}{\ell}
+ =\sum_j\frac{e^{s_j}}{\sum_r e^{s_r}}v_j.
+\]
+Show that the final result is independent of the order in which the blocks are
+processed.
+\item Explain how the running maximum prevents the shifted exponents from
+exceeding one. State how a causal mask can be incorporated by skipping masked
+indices or assigning their scores the value $-\infty$.
+\item Suppose one query row is processed in blocks of at most $b$ source
+positions. State the sizes of the running quantities that must persist between
+blocks. Explain why their storage is independent of the total number of
+processed scores, apart from the output-vector width $d_h$.
+\end{enumerate}
+\begin{hints}
+For part (a), use
+$e^{s_j-m}=e^{m_A-m}e^{s_j-m_A}$ for $j\in A$.
+\end{hints}
+\end{exercisechunk}

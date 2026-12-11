@@ -1,0 +1,58 @@
+\begin{exercisechunk}
+\item \textbf{Relative entropy and Wasserstein distance.}
+\label[exercise]{ex:l23-distance-comparisons}
+\exerciseprofile{3}{2}{3}{\exproof\quad\excalculation\quad\exconstruction\quad\exinterpretation}{%
+Determine when relative entropy controls Wasserstein distance and construct
+counterexamples to unconditional comparisons.}
+Use Pinsker's inequality
+\[
+ \mathrm{TV}(P,Q)\le\sqrt{D(P,Q)/2}
+\]
+and the maximal-coupling fact that there is a coupling $(V,W)$ satisfying
+$\mathbb P(V\ne W)=\mathrm{TV}(P,Q)$.
+\begin{enumerate}[(a)]
+\item Suppose $P$ and $Q$ are supported on a set of Euclidean diameter at
+most $D_0$. Prove
+\[
+ \mathsf W_2(P,Q)
+ \le D_0\sqrt{\mathrm{TV}(P,Q)}
+ \le D_0\left(\frac{D(P,Q)}2\right)^{1/4}.
+\]
+For laws on the normalized pixel cube $[0,1]^d$, state the resulting bound.
+\item For $0<\epsilon<1/2$ and $R>0$, define laws on $\{0,R\}\subset\mathbb R$
+by
+\[
+ P_{\epsilon,R}=(1-\epsilon)\delta_0+\epsilon\delta_R,
+ \qquad
+ Q_{\epsilon,R}=(1-2\epsilon)\delta_0+2\epsilon\delta_R.
+\]
+Prove
+\[
+ D(P_{\epsilon,R},Q_{\epsilon,R})
+ =(1-\epsilon)\log\frac{1-\epsilon}{1-2\epsilon}
+ +\epsilon\log\frac12,
+ \qquad
+ \mathsf W_2^2(P_{\epsilon,R},Q_{\epsilon,R})=\epsilon R^2.
+\]
+Set $R=1/\epsilon$ and show that the relative entropy tends to zero while the
+Wasserstein distance diverges as $\epsilon\downarrow0$.
+\item Let $G_\sigma=\mathcal N(0,\sigma^2I_d)$. Prove
+\[
+ \mathsf W_2(\delta_0,G_\sigma)=\sigma\sqrt d,
+ \qquad
+ D(\delta_0,G_\sigma)=+\infty.
+\]
+State which unconditional implication between relative entropy and
+Wasserstein distance is ruled out by part (b), and which is ruled out by part
+(c).
+\item Explain why the bounds in parts (a)--(c) do not constitute perceptual
+image-quality guarantees. A complete answer must identify both the dependence
+of $\mathsf W_2$ on the chosen Euclidean representation and the absence of a
+human- or feature-based perceptual criterion from both distances.
+\end{enumerate}
+\begin{hints}
+In part (b), every coupling must move the unmatched mass $\epsilon$ between
+$0$ and $R$. Also,
+$\log((1-\epsilon)/(1-2\epsilon))=\epsilon+O(\epsilon^2)$.
+\end{hints}
+\end{exercisechunk}
