@@ -401,17 +401,6 @@
     },
     "revised": "2026-12-06 21:58 UTC-06:00"
   },
-  "lecture17": {
-    "inputs": {
-      "documents/exercises/course-exercises.sty": "a8a0b728893460abd0b1708b689a22d88c39b491955d3d1841fec0c29e07a159",
-      "documents/exercises/l17-deduction-interval.tex": "e928f62dd83d4e9da6b15109993d5010ea04cae8d8ebba88a6dc338f75a2bdc1",
-      "documents/exercises/l17-distinct-instructions.tex": "7799889fc2d69c951e08412e58b2512680859cc351177ebb014481c0a4885d74",
-      "documents/exercises/l17-input-binding.tex": "0ece58d610f41b2feb7dcf6393678957953d547564f279dab2e3f1142bd4e888",
-      "documents/misc_files/course-definition-boxes.sty": "9cc500ec813bff5b359f7223d5847b115fef50ba0e9da24d0ab08a0e4f001fa9",
-      "documents/scribes/lecture17.tex": "a29b29323e014fb34127d8e938758c54530f5f3c41c09eb2815b4c72da8df804"
-    },
-    "revised": "2026-12-06 21:58 UTC-06:00"
-  },
   "lecture18": {
     "inputs": {
       "documents/exercises/course-exercises.sty": "a8a0b728893460abd0b1708b689a22d88c39b491955d3d1841fec0c29e07a159",

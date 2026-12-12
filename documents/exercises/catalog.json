@@ -1428,24 +1428,6 @@
     "group": "Autoregressive representation"
   },
   {
-    "id": "l17-distinct-instructions",
-    "lecture": 17,
-    "number": 1,
-    "file": "l17-distinct-instructions.tex"
-  },
-  {
-    "id": "l17-deduction-interval",
-    "lecture": 17,
-    "number": 2,
-    "file": "l17-deduction-interval.tex"
-  },
-  {
-    "id": "l17-input-binding",
-    "lecture": 17,
-    "number": 3,
-    "file": "l17-input-binding.tex"
-  },
-  {
     "id": "l18-stochastic-scoring",
     "lecture": 18,
     "number": 1,
